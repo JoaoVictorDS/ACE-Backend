@@ -48,7 +48,7 @@ class ColumnValueValidator {
         switch (column.data_type) {
             case 'TEXT':
             case 'URL':
-            case 'TEXTAREA':
+            case 'LONG_TEXT':
                 return sentValue
 
             case 'SELECT':
