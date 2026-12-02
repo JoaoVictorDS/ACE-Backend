@@ -51,6 +51,7 @@ const makeRichContentField = (fieldName, label) =>
 exports.board_id = makeIdField('board_id', 'do quadro')
 exports.workspace_id = makeIdField('workspace_id', 'da área de trabalho')
 exports.column_id = makeIdField('column_id', 'da coluna')
+exports.view_id = makeIdField('view_id', 'da visualização')
 exports.section_id = makeIdField('section_id', 'da seção')
 exports.item_id = makeIdField('item_id', 'do item')
 exports.item_update_id = makeIdField('item_update_id', 'da atualização do item')

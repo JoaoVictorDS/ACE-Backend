@@ -47,6 +47,7 @@ enum ActivityAction {
 enum EntityType {
   WORKSPACE
   BOARD
+  BOARD_VIEW
   SECTION
   COLUMN
   COLUMN_RESTRICTION
@@ -81,6 +82,7 @@ model User {
 
   created_workspaces  Workspace[]           @relation("WorkspaceCreator")
   created_boards      Board[]               @relation("BoardCreator")
+  created_board_views BoardView[]           @relation("BoardViewCreator")
   workspace_members   WorkspaceMember[]
   board_members       BoardMember[]
   assigned_items      ItemAssignee[]
@@ -183,11 +185,32 @@ model Board {
   columns               Column[]
   sections              Section[]
   board_members         BoardMember[]
+  board_views           BoardView[]
   activities            ActivityLog[]
   notification_settings UserNotificationSetting[]
   undo_actions          UndoAction[]
 
   @@map("boards")
+}
+
+model BoardView {
+  id       Int    @id @default(autoincrement())
+  board_id Int    @map("board_id")
+  name     String
+  order    Int    @default(0)
+  filters  Json
+
+  creator_id Int  @map("creator_id")
+  creator    User @relation("BoardViewCreator", fields: [creator_id], references: [id])
+
+  board Board @relation(fields: [board_id], references: [id], onDelete: Cascade)
+
+  created_at DateTime @default(now()) @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+
+  @@unique([board_id, name])
+  @@index([board_id, order])
+  @@map("board_views")
 }
 
 model Section {

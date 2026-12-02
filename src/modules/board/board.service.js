@@ -66,7 +66,7 @@ const BoardService = {
         const board = await BoardRepository.findByIdWithStructure(boardId, user.id)
         if (!board) throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.BOARD)
 
-        const { board_members, ...boardData } = board
+        const { board_members, board_views, ...boardData } = board
         const isSystemAdmin = user.role === 'ADMIN'
         const membership = board_members[0]
 
@@ -95,12 +95,23 @@ const BoardService = {
             }))
         }))
 
+        const cleanBoardViews = board_views.map(view => ({
+            ...view,
+            filters: {
+                ...view.filters,
+                conditions: view.filters.conditions.filter(condition =>
+                    visibleColumnIds.has(condition.column_id)
+                )
+            }
+        }))
+
         return {
             ...boardData,
             user_role: membership.role,
             preferences: membership.preferences,
             columns: visibleColumns,
             sections: cleanSections,
+            board_views: cleanBoardViews
         }
     },
 

@@ -161,6 +161,10 @@ const ERROR_CATALOG = {
             code: 'NOT_FOUND',
             message: notFoundMessage('BOARD'),
         },
+        BOARD_VIEW: {
+            code: 'NOT_FOUND',
+            message: 'Visualização não encontrada',
+        },
         SECTION: {
             code: 'NOT_FOUND',
             message: notFoundMessage('SECTION'),

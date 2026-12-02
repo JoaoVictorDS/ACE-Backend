@@ -46,6 +46,15 @@ const BoardRepository = {
                         }
                     }
                 },
+                board_views: {
+                    orderBy: [{ order: 'asc' }, { id: 'asc' }],
+                    select: {
+                        id: true,
+                        name: true,
+                        order: true,
+                        filters: true
+                    }
+                },
             }
         })
     },
