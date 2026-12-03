@@ -237,6 +237,7 @@ model Column {
   data_type          ColumnDataType @map("data_type")
   options            Json?
   formula_expression String?        @map("formula_expression")
+  settings           Json?
   order              Int            @default(0)
 
   created_at DateTime  @default(now()) @map("created_at")
