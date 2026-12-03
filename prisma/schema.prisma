@@ -295,7 +295,7 @@ model ItemValue {
   item      Item   @relation(fields: [item_id], references: [id], onDelete: Cascade)
   column_id Int    @map("column_id")
   column    Column @relation(fields: [column_id], references: [id], onDelete: Cascade)
-  value     String
+  value     Json
 
   created_at DateTime @default(now()) @map("created_at")
   updated_at DateTime @updatedAt @map("updated_at")
