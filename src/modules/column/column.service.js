@@ -10,6 +10,8 @@ const ERROR_CATALOG = require('../../shared/errors/error-catalog')
 const { EventPublisher } = require('../../shared/events')
 const { TransactionManager } = require('../../shared/database')
 const ColumnRestrictionMapper = require('./column-restriction.mapper')
+const { isDeepStrictEqual } = require('node:util')
+const { Prisma } = require('@prisma/client')
 
 const ColumnService = {
 
@@ -44,8 +46,10 @@ const ColumnService = {
         return await ColumnValueValidator.validate(column, value)
     },
 
-    async create({ user, boardId, name, dataType, options, formulaExpression }) {
+    async create({ user, boardId, name, dataType, options, formulaExpression, settings }) {
         const { workspaceId } = await PermissionService.check(RESOURCE_TYPES.BOARD, boardId, user, PERMISSION_LEVELS.ADMIN)
+
+        _validateSettingsDataType(dataType, settings)
 
         const nextOrder = await ColumnRepository.findMaxOrder(boardId)
 
@@ -55,6 +59,7 @@ const ColumnService = {
             data_type: dataType,
             formula_expression: dataType === 'FORMULA' ? formulaExpression : null,
             options: dataType === 'SELECT' ? options : null,
+            settings: settings ?? Prisma.DbNull,
             order: nextOrder,
         })
 
@@ -102,66 +107,104 @@ const ColumnService = {
     async update({ user, columnId, data }) {
         const { boardId, workspaceId } = await PermissionService.check(RESOURCE_TYPES.COLUMN, columnId, user, PERMISSION_LEVELS.ADMIN)
 
-        const currentColumn = await ColumnRepository.findByIdBasic(columnId)
-        if (!currentColumn) throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.COLUMN)
+        const result = await TransactionManager.run(async (tx) => {
+            const currentColumn = await ColumnRepository.findByIdBasic(columnId, tx)
+            if (!currentColumn) throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.COLUMN)
 
-        const updateData = { ...data }
+            const updateData = { ...data }
 
-        const effectiveDataType = updateData.data_type ?? currentColumn.data_type
+            const effectiveDataType = updateData.data_type ?? currentColumn.data_type
+            const hasDataTypeChanged = effectiveDataType !== currentColumn.data_type
 
-        if (effectiveDataType !== 'SELECT') {
-            updateData.options = null
-        }
+            if (effectiveDataType !== 'SELECT') {
+                updateData.options = null
+            }
 
-        if (effectiveDataType !== 'FORMULA') {
-            updateData.formula_expression = null
-        }
+            if (effectiveDataType !== 'FORMULA') {
+                updateData.formula_expression = null
+            }
 
-        const hasChanges = Object.keys(updateData).some((key) =>
-            updateData[key] !== undefined && updateData[key] !== currentColumn[key]
-        )
-        if (!hasChanges) return currentColumn
+            if (hasDataTypeChanged || data.settings !== undefined) {
+                const nextSettings = hasDataTypeChanged
+                    ? data.settings ?? null
+                    : data.settings
 
-        const FIELD_LABELS = {
-            name: 'nome',
-            data_type: 'tipo de dados',
-            options: 'opções',
-            formula_expression: 'expressão da fórmula',
-        }
+                _validateSettingsDataType(effectiveDataType, nextSettings)
 
-        const fields = Object.keys(FIELD_LABELS)
-            .filter(key => updateData[key] !== undefined && updateData[key] !== currentColumn[key])
-            .map(field => ({ field, label: FIELD_LABELS[field], before: currentColumn[field], after: updateData[field] }))
+                updateData.settings = nextSettings
+            }
 
-        const hasDataTypeChanged = effectiveDataType !== currentColumn.data_type
+            const hasChanges = Object.keys(updateData).some(key => updateData[key] !== undefined && !isDeepStrictEqual(updateData[key], currentColumn[key]))
 
-        if (hasDataTypeChanged) {
-            await Promise.all([
-                ItemValueRepository.deleteItemValuesByColumn(columnId),
-                currentColumn.data_type === 'USER'
-                    ? ItemAssigneeRepository.deleteItemAssignees(columnId)
-                    : Promise.resolve()
-            ])
-        }
+            if (!hasChanges) {
+                return {
+                    updatedColumn: currentColumn,
+                    fields: null
+                }
+            }
 
-        const updatedColumn = await ColumnRepository.update(columnId, updateData)
+            const FIELD_LABELS = {
+                name: 'nome',
+                data_type: 'tipo de dados',
+                options: 'opções',
+                formula_expression: 'expressão da fórmula',
+                settings: 'configurações',
+            }
 
-        EventPublisher.publish({
-            actor: user,
-            workspaceId,
-            boardId,
-            action: 'UPDATE',
-            entityType: ENTITY_TYPES.COLUMN,
-            entityId: columnId,
-            resource: {
-                workspaceId,
-                boardId,
-                column: { id: updatedColumn.id, name: updatedColumn.name }
-            },
-            changes: { fields }
+            const fields = Object.keys(FIELD_LABELS)
+                .filter(key => updateData[key] !== undefined && !isDeepStrictEqual(updateData[key], currentColumn[key]))
+                .map(field => ({
+                    field,
+                    label: FIELD_LABELS[field],
+                    before: currentColumn[field],
+                    after: updateData[field]
+                }))
+
+            if (hasDataTypeChanged) {
+                await ItemValueRepository.deleteItemValuesByColumn(columnId, tx)
+
+                if (currentColumn.data_type === 'USER') {
+                    await ItemAssigneeRepository.deleteItemAssignees(columnId, tx)
+                }
+            }
+
+            const persistenceData = {
+                ...updateData,
+                ...(updateData.settings === null
+                    ? { settings: Prisma.DbNull }
+                    : {}
+                )
+            }
+
+            const updatedColumn = await ColumnRepository.update(columnId, persistenceData, tx)
+
+            return {
+                updatedColumn,
+                fields
+            }
         })
 
-        return updatedColumn
+        if (result.fields) {
+            EventPublisher.publish({
+                actor: user,
+                workspaceId,
+                boardId,
+                action: 'UPDATE',
+                entityType: ENTITY_TYPES.COLUMN,
+                entityId: columnId,
+                resource: {
+                    workspaceId,
+                    boardId,
+                    column: {
+                        id: result.updatedColumn.id,
+                        name: result.updatedColumn.name
+                    }
+                },
+                changes: { fields: result.fields }
+            })
+        }
+
+        return result.updatedColumn
     },
 
     async delete({ user, columnId, force = false }) {
@@ -183,7 +226,6 @@ const ColumnService = {
             return deletedColumn
         })
 
-
         EventPublisher.publish({
             actor: user,
             workspaceId,
@@ -204,6 +246,7 @@ const ColumnService = {
                     data_type: column.data_type,
                     options: column.options,
                     formula_expression: column.formula_expression,
+                    settings: column.settings,
                     order: column.order,
                     deleted_at: null
                 },
@@ -295,6 +338,16 @@ const ColumnService = {
         return result
     }
 
+}
+
+const _validateSettingsDataType = (dataType, settings) => {
+    if (settings == null) return
+
+    const settingsDataType = settings.text ? 'TEXT' : settings.long_text ? 'LONG_TEXT' : null
+
+    if (settingsDataType !== dataType) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('As configurações não correspondem ao tipo da coluna.'))
+    }
 }
 
 const _checkForDuplicateRestriction = (restrictions) => {

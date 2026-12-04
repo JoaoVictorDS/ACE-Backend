@@ -6,6 +6,7 @@ const { TransactionManager } = require('../../shared/database')
 const ERROR_CATALOG = require('../../shared/errors/error-catalog')
 const { EventPublisher } = require('../../shared/events')
 const ItemCascadeService = require('./item-cascade.service')
+const ItemValueInitializationService = require('../item-value/item-value-initialization.service')
 
 const ItemService = {
 
@@ -15,32 +16,41 @@ const ItemService = {
         const result = await TransactionManager.run(async (tx) => {
             const order = await ItemRepository.findMaxOrder(sectionId, tx)
 
-            return await ItemRepository.create(sectionId, title, order, tx)
+            const newItem = await ItemRepository.create(sectionId, title, order, tx)
+
+            const itemValues = await ItemValueInitializationService.initialize(boardId, newItem.id, tx)
+
+            return { newItem, itemValues }
         })
+
+        const { newItem, itemValues } = result
 
         EventPublisher.publish({
             actor: user,
             workspaceId,
             boardId,
-            itemId: result.id,
+            itemId: newItem.id,
             entityType: ENTITY_TYPES.ITEM,
-            entityId: result.id,
+            entityId: newItem.id,
             action: 'CREATE',
-            resource: { workspaceId, boardId, sectionId: result.section_id, item: { id: result.id, title: result.title } },
-            changes: { before: null, after: result.title },
+            resource: { workspaceId, boardId, sectionId: newItem.section_id, item: { id: newItem.id, title: newItem.title, item_values: itemValues } },
+            changes: { before: null, after: newItem.title },
             snapshot: {
                 before: null,
                 after: {
-                    id: result.id,
-                    section_id: result.section_id,
-                    title: result.title,
-                    order: result.order,
+                    id: newItem.id,
+                    section_id: newItem.section_id,
+                    title: newItem.title,
+                    order: newItem.order,
                     deleted_at: null
                 }
             }
         })
 
-        return result
+        return {
+            ...newItem,
+            item_values: itemValues
+        }
     },
 
     async getById({ user, itemId }) {

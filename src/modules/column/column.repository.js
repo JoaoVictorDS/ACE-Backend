@@ -19,8 +19,10 @@ const ColumnRepository = {
         })
     },
 
-    async findByIdBasic(columnId) {
-        return prisma.column.findUnique({
+    async findByIdBasic(columnId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.findUnique({
             where: { id: columnId }
         })
     },
@@ -30,6 +32,23 @@ const ColumnRepository = {
             where: { board_id: boardId },
             orderBy: [{ order: 'asc' }, { id: 'asc' }],
             include: { restrictions: true }
+        })
+    },
+
+    async findByBoardForInitialization(boardId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.findMany({
+            where: {
+                board_id: boardId,
+                deleted_at: null
+            },
+            select: {
+                id: true,
+                data_type: true,
+                settings: true
+            },
+            orderBy: [{ order: 'asc' }, { id: 'asc' }]
         })
     },
 
@@ -60,8 +79,10 @@ const ColumnRepository = {
         return prisma.column.create({ data })
     },
 
-    async update(columnId, data) {
-        return prisma.column.update({
+    async update(columnId, data, tx = null) {
+        const client = tx || prisma
+
+        return client.column.update({
             where: { id: columnId },
             data
         })

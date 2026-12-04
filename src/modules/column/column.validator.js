@@ -18,6 +18,29 @@ const ColumnTypesEnum = z.enum([
 
 const BoardRolesEnum = z.enum(['VIEWER', 'EDITOR'])
 
+const textColumnSettingsSchema = z.object({
+    version: z.literal(1),
+    text: z.object({
+        default_value: z.string()
+            .trim()
+            .min(1, 'O valor padrão de TEXT não pode ser vazio')
+    }).strict()
+}).strict()
+
+const longTextColumnSettingsSchema = z.object({
+    version: z.literal(1),
+    long_text: z.object({
+        default_value: z.string()
+            .trim()
+            .min(1, 'O valor padrão de LONG_TEXT não pode ser vazio')
+    }).strict()
+}).strict()
+
+const columnSettingsSchema = z.union([
+    textColumnSettingsSchema,
+    longTextColumnSettingsSchema
+]).nullable().optional()
+
 const columnBodyFields = {
     name,
 
@@ -28,7 +51,25 @@ const columnBodyFields = {
 
     options: z.array(z.string()).optional(),
 
-    formula_expression: z.string().trim().optional()
+    formula_expression: z.string().trim().optional(),
+
+    settings: columnSettingsSchema,
+}
+
+const validateSettingsDataType = (data, ctx) => {
+    if (data.settings == null || !data.data_type) return
+
+    const settingsDataType = data.settings.text
+        ? 'TEXT'
+        : 'LONG_TEXT'
+
+    if (data.data_type !== settingsDataType) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['settings'],
+            message: 'As configurações não correspondem ao tipo da coluna'
+        })
+    }
 }
 
 const applyColumnRefinements = (schema) => schema
@@ -60,6 +101,7 @@ const applyColumnRefinements = (schema) => schema
         message: 'O tipo STATUS não aceita expressão de fórmula.',
         path: ['formula_expression']
     })
+    .superRefine(validateSettingsDataType)
 
 const createColumnSchema = {
     params: z.object({ board_id }),

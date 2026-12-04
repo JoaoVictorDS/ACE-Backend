@@ -2,6 +2,21 @@ const prisma = require('../../config/prisma')
 
 const ItemValueRepository = {
 
+    async createMany(data, tx = null) {
+        const client = tx || prisma
+
+        return client.itemValue.createMany({ data })
+    },
+
+    async findByItem(itemId, tx = null) {
+        const client = tx || prisma
+
+        return client.itemValue.findMany({
+            where: { item_id: itemId },
+            orderBy: { column_id: 'asc' }
+        })
+    },
+
     async findByItemAndColumn(itemId, columnId) {
         return prisma.itemValue.findUnique({
             where: { item_id_column_id: { item_id: itemId, column_id: columnId } }
