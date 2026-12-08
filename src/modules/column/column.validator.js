@@ -46,10 +46,24 @@ const selectColumnSettingsSchema = z.object({
     }).strict()
 }).strict()
 
+const numberColumnSettingsSchema = z.object({
+    version: z.literal(1),
+    number: z.object({
+        format: z.enum(['INTEGER', 'DECIMAL'], {
+            error: 'O formato numérico deve ser INTEGER ou DECIMAL.'
+        }),
+        default_value: z.string()
+            .trim()
+            .min(1, 'O valor padrão de NUMBER não pode ser vazio')
+            .optional()
+    }).strict()
+}).strict()
+
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,
     longTextColumnSettingsSchema,
-    selectColumnSettingsSchema
+    selectColumnSettingsSchema,
+    numberColumnSettingsSchema
 ]).nullable().optional()
 
 const columnBodyFields = {

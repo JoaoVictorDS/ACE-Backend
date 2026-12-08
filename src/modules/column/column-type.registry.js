@@ -1,3 +1,8 @@
+const NUMBER_FORMAT_PATTERNS = Object.freeze({
+    INTEGER: /^-?\d+$/,
+    DECIMAL: /^-?\d+(?:\.\d+)?$/
+})
+
 const COLUMN_TYPE_REGISTRY = {
     TEXT: {
         settingsKey: 'text',
@@ -27,6 +32,37 @@ const COLUMN_TYPE_REGISTRY = {
                 return {
                     path: ['select', 'default_value'],
                     message: 'O valor padrão precisa corresponder a uma das opções cadastradas.'
+                }
+            }
+
+            return null
+        }
+    },
+
+    NUMBER: {
+        settingsKey: 'number',
+
+        getDefaultValue: (settings) => settings?.number?.default_value ?? null,
+
+        validateSettings: ({ settings }) => {
+            const format = settings?.number?.format
+            const defaultValue = settings?.number?.default_value
+
+            const pattern = NUMBER_FORMAT_PATTERNS[format]
+
+            if (!pattern) {
+                return {
+                    path: ['number', 'format'],
+                    message: 'O formato numérico deve ser INTEGER ou DECIMAL.'
+                }
+            }
+
+            if (defaultValue !== undefined && (typeof defaultValue !== 'string' || !pattern.test(defaultValue))) {
+                return {
+                    path: ['number', 'default_value'],
+                    message: format === 'INTEGER'
+                        ? 'O valor padrão deve ser um número inteiro válido.'
+                        : 'O valor padrão deve ser um número decimal válido.'
                 }
             }
 

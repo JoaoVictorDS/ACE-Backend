@@ -12,6 +12,11 @@ const STATUS_VALUES = Object.freeze([
     'CANCELED'
 ])
 
+const NUMBER_FORMAT_PATTERNS = Object.freeze({
+    INTEGER: /^-?\d+$/,
+    DECIMAL: /^-?\d+(?:\.\d+)?$/
+})
+
 class ColumnValueValidator {
 
     /**
@@ -55,7 +60,11 @@ class ColumnValueValidator {
                 return this._validateSelect(column, sentValue)
 
             case 'NUMBER':
-                return this._validateNumber(sentValue, column.name)
+                return this._validateNumber(
+                    sentValue,
+                    column.name,
+                    column.settings?.number?.format ?? 'DECIMAL'
+                )
 
             case 'DATE':
                 return this._validateDate(sentValue, column.name)
@@ -99,24 +108,40 @@ class ColumnValueValidator {
     }
 
     /**
-     * Valida valor NUMBER
+     * Valida valor NUMBER conforme o formato configurado
      * @private
      * @param {string} sentValue
      * @param {string} columnName
+     * @param {'INTEGER'|'DECIMAL'} format
      * @returns {string}
      * @throws {ValidationError}
      */
-    static _validateNumber(sentValue, columnName) {
-        const parsedNum = parseFloat(sentValue)
+    static _validateNumber(sentValue, columnName, format = 'DECIMAL') {
+        const pattern = NUMBER_FORMAT_PATTERNS[format]
 
-        if (isNaN(parsedNum) || !Number.isFinite(parsedNum)) {
-            throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
-                columnName,
-                'deve ser um número válido'
-            ))
+        if (!pattern) {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    'possui um formato numérico inválido'
+                )
+            )
         }
 
-        return String(parsedNum)
+        if (!pattern.test(sentValue)) {
+            const message = format === 'INTEGER'
+                ? 'deve ser um número inteiro válido'
+                : 'deve ser um número válido'
+
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    message
+                )
+            )
+        }
+
+        return sentValue
     }
 
     /**
