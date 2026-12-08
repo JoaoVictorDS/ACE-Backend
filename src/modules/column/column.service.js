@@ -12,6 +12,7 @@ const { TransactionManager } = require('../../shared/database')
 const ColumnRestrictionMapper = require('./column-restriction.mapper')
 const { isDeepStrictEqual } = require('node:util')
 const { Prisma } = require('@prisma/client')
+const { getColumnSettingsValidationIssue } = require('./column-type.registry')
 
 const ColumnService = {
 
@@ -49,7 +50,11 @@ const ColumnService = {
     async create({ user, boardId, name, dataType, options, formulaExpression, settings }) {
         const { workspaceId } = await PermissionService.check(RESOURCE_TYPES.BOARD, boardId, user, PERMISSION_LEVELS.ADMIN)
 
-        _validateSettingsDataType(dataType, settings)
+        _validateColumnSettings({
+            dataType,
+            settings,
+            options
+        })
 
         const nextOrder = await ColumnRepository.findMaxOrder(boardId)
 
@@ -116,6 +121,44 @@ const ColumnService = {
             const effectiveDataType = updateData.data_type ?? currentColumn.data_type
             const hasDataTypeChanged = effectiveDataType !== currentColumn.data_type
 
+            const effectiveOptions = effectiveDataType === 'SELECT'
+                ? data.options !== undefined
+                    ? data.options
+                    : currentColumn.options
+                : null
+
+            const effectiveFormulaExpression = effectiveDataType === 'FORMULA'
+                ? data.formula_expression !== undefined
+                    ? data.formula_expression
+                    : currentColumn.formula_expression
+                : null
+
+            const effectiveSettings = hasDataTypeChanged
+                ? data.settings ?? null
+                : data.settings !== undefined
+                    ? data.settings
+                    : currentColumn.settings
+
+            if (effectiveDataType === 'SELECT' && (!Array.isArray(effectiveOptions) || effectiveOptions.length === 0)) {
+                throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('O tipo SELECT exige pelo menos uma opção válida.'))
+            }
+
+            if (effectiveDataType === 'FORMULA' && (typeof effectiveFormulaExpression !== 'string' || effectiveFormulaExpression.trim().length === 0)) {
+                throw new ValidationError(
+                    ERROR_CATALOG.VALIDATION.INVALID_ACTION('O tipo FORMULA exige uma expressão válida.')
+                )
+            }
+
+            if (effectiveDataType === 'STATUS') {
+                if (data.options !== undefined) {
+                    throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('O tipo STATUS não aceita opções personalizadas.'))
+                }
+
+                if (data.formula_expression !== undefined) {
+                    throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('O tipo STATUS não aceita expressão de fórmula.'))
+                }
+            }
+
             if (effectiveDataType !== 'SELECT') {
                 updateData.options = null
             }
@@ -124,14 +167,14 @@ const ColumnService = {
                 updateData.formula_expression = null
             }
 
+            _validateColumnSettings({
+                dataType: effectiveDataType,
+                settings: effectiveSettings,
+                options: effectiveOptions
+            })
+
             if (hasDataTypeChanged || data.settings !== undefined) {
-                const nextSettings = hasDataTypeChanged
-                    ? data.settings ?? null
-                    : data.settings
-
-                _validateSettingsDataType(effectiveDataType, nextSettings)
-
-                updateData.settings = nextSettings
+                updateData.settings = effectiveSettings
             }
 
             const hasChanges = Object.keys(updateData).some(key => updateData[key] !== undefined && !isDeepStrictEqual(updateData[key], currentColumn[key]))
@@ -340,13 +383,15 @@ const ColumnService = {
 
 }
 
-const _validateSettingsDataType = (dataType, settings) => {
-    if (settings == null) return
+const _validateColumnSettings = ({ dataType, settings, options }) => {
+    const issue = getColumnSettingsValidationIssue({
+        dataType,
+        settings,
+        options
+    })
 
-    const settingsDataType = settings.text ? 'TEXT' : settings.long_text ? 'LONG_TEXT' : null
-
-    if (settingsDataType !== dataType) {
-        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('As configurações não correspondem ao tipo da coluna.'))
+    if (issue) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION(issue.message))
     }
 }
 

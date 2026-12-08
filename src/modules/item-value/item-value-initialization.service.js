@@ -1,5 +1,6 @@
 const ColumnRepository = require('../column/column.repository')
 const ItemValueRepository = require('./item-value.repository')
+const { getColumnDefaultValue } = require('../column/column-type.registry')
 
 const ItemValueInitializationService = {
 
@@ -7,9 +8,9 @@ const ItemValueInitializationService = {
         const columns = await ColumnRepository.findByBoardForInitialization(boardId, tx)
 
         const itemValues = columns.reduce((values, column) => {
-            const defaultValue = _getDefaultValue(column)
+            const defaultValue = getColumnDefaultValue(column.data_type, column.settings)
 
-            if (defaultValue === null || defaultValue.trim().length === 0) {
+            if (defaultValue === null || defaultValue === undefined || (typeof defaultValue === 'string' && defaultValue.trim().length === 0)) {
                 return values
             }
 
@@ -31,18 +32,6 @@ const ItemValueInitializationService = {
         return ItemValueRepository.findByItem(itemId, tx)
     }
 
-}
-
-const _getDefaultValue = (column) => {
-    if (column.data_type === 'TEXT') {
-        return column.settings?.text?.default_value ?? null
-    }
-
-    if (column.data_type === 'LONG_TEXT') {
-        return column.settings?.long_text?.default_value ?? null
-    }
-
-    return null
 }
 
 module.exports = ItemValueInitializationService

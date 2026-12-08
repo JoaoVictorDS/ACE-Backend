@@ -1,5 +1,6 @@
 const { z } = require('zod')
 const { board_id, column_id, name, force, new_order } = require('../../shared/validators/common.fields')
+const { getColumnSettingsValidationIssue } = require('./column-type.registry')
 
 const ColumnTypesEnum = z.enum([
     'TEXT',
@@ -36,9 +37,19 @@ const longTextColumnSettingsSchema = z.object({
     }).strict()
 }).strict()
 
+const selectColumnSettingsSchema = z.object({
+    version: z.literal(1),
+    select: z.object({
+        default_value: z.string()
+            .trim()
+            .min(1, 'O valor padrão de SELECT não pode ser vazio')
+    }).strict()
+}).strict()
+
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,
-    longTextColumnSettingsSchema
+    longTextColumnSettingsSchema,
+    selectColumnSettingsSchema
 ]).nullable().optional()
 
 const columnBodyFields = {
@@ -49,27 +60,27 @@ const columnBodyFields = {
         ColumnTypesEnum
     ),
 
-    options: z.array(z.string()).optional(),
+    options: z.array(z.string().trim().min(1, 'As opções não podem ser vazias')).optional(),
 
     formula_expression: z.string().trim().optional(),
 
     settings: columnSettingsSchema,
 }
 
-const validateSettingsDataType = (data, ctx) => {
-    if (data.settings == null || !data.data_type) return
+const validateColumnSettings = (data, ctx) => {
+    const issue = getColumnSettingsValidationIssue({
+        dataType: data.data_type,
+        settings: data.settings,
+        options: data.options
+    })
 
-    const settingsDataType = data.settings.text
-        ? 'TEXT'
-        : 'LONG_TEXT'
+    if (!issue) return
 
-    if (data.data_type !== settingsDataType) {
-        ctx.addIssue({
-            code: 'custom',
-            path: ['settings'],
-            message: 'As configurações não correspondem ao tipo da coluna'
-        })
-    }
+    ctx.addIssue({
+        code: 'custom',
+        path: ['settings', ...issue.path],
+        message: issue.message
+    })
 }
 
 const applyColumnRefinements = (schema) => schema
@@ -101,7 +112,7 @@ const applyColumnRefinements = (schema) => schema
         message: 'O tipo STATUS não aceita expressão de fórmula.',
         path: ['formula_expression']
     })
-    .superRefine(validateSettingsDataType)
+    .superRefine(validateColumnSettings)
 
 const createColumnSchema = {
     params: z.object({ board_id }),
