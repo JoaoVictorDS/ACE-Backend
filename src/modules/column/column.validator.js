@@ -62,8 +62,8 @@ const numberColumnSettingsSchema = z.object({
 const dateColumnSettingsSchema = z.object({
     version: z.literal(1),
     date: z.object({
-        mode: z.literal('MANUAL', {
-            error: 'O modo da coluna DATE deve ser MANUAL.'
+        mode: z.enum(['MANUAL', 'ITEM_CREATED_AT'], {
+            error: 'O modo da coluna DATE deve ser MANUAL ou ITEM_CREATED_AT.'
         }),
         default_value: z.string()
             .min(1, 'O valor padrão de DATE não pode ser vazio')

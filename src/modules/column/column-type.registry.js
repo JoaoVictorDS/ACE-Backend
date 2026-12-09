@@ -90,14 +90,21 @@ const COLUMN_TYPE_REGISTRY = {
             const mode = settings?.date?.mode
             const defaultValue = settings?.date?.default_value
 
-            if (mode !== 'MANUAL') {
+            if (!['MANUAL', 'ITEM_CREATED_AT'].includes(mode)) {
                 return {
                     path: ['date', 'mode'],
-                    message: 'O modo da coluna DATE deve ser MANUAL.'
+                    message: 'O modo da coluna DATE deve ser MANUAL ou ITEM_CREATED_AT.'
                 }
             }
 
-            if (defaultValue !== undefined && !isValidISODate(defaultValue)) {
+            if (mode === 'ITEM_CREATED_AT' && defaultValue !== undefined) {
+                return {
+                    path: ['date', 'default_value'],
+                    message: 'O modo ITEM_CREATED_AT não aceita valor padrão.'
+                }
+            }
+
+            if (mode === 'MANUAL' && defaultValue !== undefined && !isValidISODate(defaultValue)) {
                 return {
                     path: ['date', 'default_value'],
                     message: 'O valor padrão deve ser uma data ISO 8601 válida.'

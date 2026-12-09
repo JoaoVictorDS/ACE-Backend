@@ -33,7 +33,7 @@ const ItemService = {
             entityType: ENTITY_TYPES.ITEM,
             entityId: newItem.id,
             action: 'CREATE',
-            resource: { workspaceId, boardId, sectionId: newItem.section_id, item: { id: newItem.id, title: newItem.title, item_values: itemValues } },
+            resource: { workspaceId, boardId, sectionId: newItem.section_id, item: { id: newItem.id, title: newItem.title, item_values: itemValues, created_at: newItem.created_at } },
             changes: { before: null, after: newItem.title },
             snapshot: {
                 before: null,
@@ -42,6 +42,7 @@ const ItemService = {
                     section_id: newItem.section_id,
                     title: newItem.title,
                     order: newItem.order,
+                    created_at: newItem.created_at,
                     deleted_at: null
                 }
             }
