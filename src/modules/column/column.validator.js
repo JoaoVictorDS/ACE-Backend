@@ -59,11 +59,24 @@ const numberColumnSettingsSchema = z.object({
     }).strict()
 }).strict()
 
+const dateColumnSettingsSchema = z.object({
+    version: z.literal(1),
+    date: z.object({
+        mode: z.literal('MANUAL', {
+            error: 'O modo da coluna DATE deve ser MANUAL.'
+        }),
+        default_value: z.string()
+            .min(1, 'O valor padrão de DATE não pode ser vazio')
+            .optional()
+    }).strict()
+}).strict()
+
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,
     longTextColumnSettingsSchema,
     selectColumnSettingsSchema,
-    numberColumnSettingsSchema
+    numberColumnSettingsSchema,
+    dateColumnSettingsSchema
 ]).nullable().optional()
 
 const columnBodyFields = {

@@ -3,6 +3,17 @@ const NUMBER_FORMAT_PATTERNS = Object.freeze({
     DECIMAL: /^-?\d+(?:\.\d+)?$/
 })
 
+const isValidISODate = (value) => {
+    if (typeof value !== 'string') return false
+
+    const date = new Date(value)
+
+    return (
+        Number.isFinite(date.getTime()) &&
+        date.toISOString() === value
+    )
+}
+
 const COLUMN_TYPE_REGISTRY = {
     TEXT: {
         settingsKey: 'text',
@@ -63,6 +74,33 @@ const COLUMN_TYPE_REGISTRY = {
                     message: format === 'INTEGER'
                         ? 'O valor padrão deve ser um número inteiro válido.'
                         : 'O valor padrão deve ser um número decimal válido.'
+                }
+            }
+
+            return null
+        }
+    },
+
+    DATE: {
+        settingsKey: 'date',
+
+        getDefaultValue: (settings) => settings?.date?.default_value ?? null,
+
+        validateSettings: ({ settings }) => {
+            const mode = settings?.date?.mode
+            const defaultValue = settings?.date?.default_value
+
+            if (mode !== 'MANUAL') {
+                return {
+                    path: ['date', 'mode'],
+                    message: 'O modo da coluna DATE deve ser MANUAL.'
+                }
+            }
+
+            if (defaultValue !== undefined && !isValidISODate(defaultValue)) {
+                return {
+                    path: ['date', 'default_value'],
+                    message: 'O valor padrão deve ser uma data ISO 8601 válida.'
                 }
             }
 

@@ -153,13 +153,26 @@ class ColumnValueValidator {
      * @throws {ValidationError}
      */
     static _validateDate(sentValue, columnName) {
-        const date = new Date(sentValue)
+        const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
-        if (isNaN(date.getTime())) {
-            throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
-                columnName,
-                'deve ser uma data válida'
-            ))
+        if (!datePattern.test(sentValue)) {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    'deve estar no formato YYYY-MM-DD'
+                )
+            )
+        }
+
+        const date = new Date(`${sentValue}T00:00:00.000Z`)
+
+        if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== sentValue) {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    'deve ser uma data válida'
+                )
+            )
         }
 
         return date.toISOString()
