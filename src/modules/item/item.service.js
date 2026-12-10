@@ -18,7 +18,7 @@ const ItemService = {
 
             const newItem = await ItemRepository.create(sectionId, title, order, tx)
 
-            const itemValues = await ItemValueInitializationService.initialize(boardId, newItem.id, tx)
+            const itemValues = await ItemValueInitializationService.initialize(boardId, newItem.id, { createdAt: newItem.created_at }, tx)
 
             return { newItem, itemValues }
         })

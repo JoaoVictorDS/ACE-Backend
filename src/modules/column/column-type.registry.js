@@ -14,6 +14,80 @@ const isValidISODate = (value) => {
     )
 }
 
+const getDateAtTimeZone = (value, timeZone) => {
+    if (!value) return null
+
+    const date = value instanceof Date ? value : new Date(value)
+
+    if (!Number.isFinite(date.getTime())) return null
+
+    const resolvedTimeZone = timeZone ?? process.env.APP_TIMEZONE ?? 'UTC'
+
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: resolvedTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(date)
+
+    const dateParts = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+
+    return `${dateParts.year}-${dateParts.month}-${dateParts.day}T00:00:00.000Z`
+}
+
+const DATE_MODE_REGISTRY = {
+    MANUAL: {
+        getInitialValue: ({ settings }) => {
+            return settings?.date?.default_value ?? null
+        },
+
+        validateSettings: ({ settings }) => {
+            const defaultValue = settings?.date?.default_value
+
+            if (defaultValue !== undefined && !isValidISODate(defaultValue)) {
+                return {
+                    path: ['date', 'default_value'],
+                    message: 'O valor padrão deve ser uma data ISO 8601 válida.'
+                }
+            }
+
+            return null
+        }
+    },
+
+    TODAY_ON_CREATE: {
+        getInitialValue: ({ context }) => {
+            return getDateAtTimeZone(context?.createdAt, context?.timeZone)
+        },
+
+        validateSettings: ({ settings }) => {
+            if (settings?.date?.default_value !== undefined) {
+                return {
+                    path: ['date', 'default_value'],
+                    message: 'O modo TODAY_ON_CREATE não aceita valor padrão configurável.'
+                }
+            }
+
+            return null
+        }
+    },
+
+    ITEM_CREATED_AT: {
+        getInitialValue: () => null,
+
+        validateSettings: ({ settings }) => {
+            if (settings?.date?.default_value !== undefined) {
+                return {
+                    path: ['date', 'default_value'],
+                    message: 'O modo ITEM_CREATED_AT não aceita valor padrão.'
+                }
+            }
+
+            return null
+        }
+    }
+}
+
 const COLUMN_TYPE_REGISTRY = {
     TEXT: {
         settingsKey: 'text',
@@ -84,34 +158,29 @@ const COLUMN_TYPE_REGISTRY = {
     DATE: {
         settingsKey: 'date',
 
-        getDefaultValue: (settings) => settings?.date?.default_value ?? null,
+        getDefaultValue: (settings, context = {}) => {
+            const modeDefinition = DATE_MODE_REGISTRY[settings?.date?.mode]
+
+            return modeDefinition?.getInitialValue({
+                settings,
+                context
+            }) ?? null
+        },
 
         validateSettings: ({ settings }) => {
             const mode = settings?.date?.mode
-            const defaultValue = settings?.date?.default_value
+            const modeDefinition = DATE_MODE_REGISTRY[mode]
 
-            if (!['MANUAL', 'ITEM_CREATED_AT'].includes(mode)) {
+            if (!modeDefinition) {
                 return {
                     path: ['date', 'mode'],
-                    message: 'O modo da coluna DATE deve ser MANUAL ou ITEM_CREATED_AT.'
+                    message: `O modo da coluna DATE deve ser um dos seguintes: ${Object.keys(DATE_MODE_REGISTRY).join(', ')}.`
                 }
             }
 
-            if (mode === 'ITEM_CREATED_AT' && defaultValue !== undefined) {
-                return {
-                    path: ['date', 'default_value'],
-                    message: 'O modo ITEM_CREATED_AT não aceita valor padrão.'
-                }
-            }
-
-            if (mode === 'MANUAL' && defaultValue !== undefined && !isValidISODate(defaultValue)) {
-                return {
-                    path: ['date', 'default_value'],
-                    message: 'O valor padrão deve ser uma data ISO 8601 válida.'
-                }
-            }
-
-            return null
+            return modeDefinition.validateSettings?.({
+                settings
+            }) ?? null
         }
     }
 }
@@ -140,16 +209,17 @@ const getColumnSettingsValidationIssue = ({ dataType, settings, options }) => {
     }) ?? null
 }
 
-const getColumnDefaultValue = (dataType, settings) => {
+const getColumnDefaultValue = (dataType, settings, context = {}) => {
     const definition = getColumnTypeDefinition(dataType)
 
     if (!definition || settings == null) return null
 
-    return definition.getDefaultValue?.(settings) ?? null
+    return definition.getDefaultValue?.(settings, context) ?? null
 }
 
 module.exports = {
     COLUMN_TYPE_REGISTRY,
+    DATE_MODE_REGISTRY,
     getColumnTypeDefinition,
     getColumnSettingsValidationIssue,
     getColumnDefaultValue
