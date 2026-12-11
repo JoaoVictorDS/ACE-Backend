@@ -62,14 +62,42 @@ const numberColumnSettingsSchema = z.object({
 const dateColumnSettingsSchema = z.object({
     version: z.literal(1),
     date: z.object({
-        mode: z.enum(['MANUAL', 'ITEM_CREATED_AT', 'TODAY_ON_CREATE'], {
-            error: 'O modo da coluna DATE deve ser MANUAL, ITEM_CREATED_AT ou TODAY_ON_CREATE.'
+        mode: z.enum([
+            'MANUAL',
+            'ITEM_CREATED_AT',
+            'TODAY_ON_CREATE',
+            'COMPLETION_DATE'
+        ], {
+            error: 'Modo inválido para a coluna DATE.'
         }),
+
         default_value: z.string()
             .min(1, 'O valor padrão de DATE não pode ser vazio')
+            .optional(),
+
+        status_column_id: z.number()
+            .int()
+            .positive('O ID da coluna STATUS deve ser positivo.')
             .optional()
+
     }).strict()
-}).strict()
+}).strict().superRefine(({ date }, ctx) => {
+    if (date.mode === 'COMPLETION_DATE' && date.status_column_id === undefined) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['date', 'status_column_id'],
+            message: 'O modo COMPLETION_DATE exige uma coluna STATUS associada.'
+        })
+    }
+
+    if (date.mode !== 'COMPLETION_DATE' && date.status_column_id !== undefined) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['date', 'status_column_id'],
+            message: 'A associação com STATUS só pode ser utilizada no modo COMPLETION_DATE.'
+        })
+    }
+})
 
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,

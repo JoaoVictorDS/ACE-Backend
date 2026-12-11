@@ -346,6 +346,20 @@ const ERROR_CATALOG = {
             code: 'AVAILABILITY_INVALID_STATE',
             message: 'O registro de disponibilidade está em um estado inconsistente'
         },
+        STATUS_COLUMN_IN_USE: (referencesCount) => {
+            const referencesLabel = referencesCount === 1
+                ? '1 coluna DATE'
+                : `${referencesCount} colunas DATE`
+
+            const associationAction = referencesCount === 1
+                ? 'Remova essa associação'
+                : 'Remova essas associações'
+
+            return {
+                code: 'CONFLICT',
+                message: `Não é possível excluir esta coluna STATUS nem alterar seu tipo enquanto ela estiver vinculada a ${referencesLabel}. ${associationAction} antes de continuar.`
+            }
+        },
     },
 
     // ═══════════════════════════════════════════════════════════════

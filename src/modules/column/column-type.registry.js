@@ -85,6 +85,21 @@ const DATE_MODE_REGISTRY = {
 
             return null
         }
+    },
+
+    COMPLETION_DATE: {
+        getInitialValue: () => null,
+
+        validateSettings: ({ settings }) => {
+            if (settings?.date?.default_value !== undefined) {
+                return {
+                    path: ['date', 'default_value'],
+                    message: 'O modo COMPLETION_DATE não aceita valor padrão configurável.'
+                }
+            }
+
+            return null
+        }
     }
 }
 
@@ -170,11 +185,26 @@ const COLUMN_TYPE_REGISTRY = {
         validateSettings: ({ settings }) => {
             const mode = settings?.date?.mode
             const modeDefinition = DATE_MODE_REGISTRY[mode]
+            const statusColumnId = settings?.date?.status_column_id
 
             if (!modeDefinition) {
                 return {
                     path: ['date', 'mode'],
                     message: `O modo da coluna DATE deve ser um dos seguintes: ${Object.keys(DATE_MODE_REGISTRY).join(', ')}.`
+                }
+            }
+
+            if (mode === 'COMPLETION_DATE') {
+                if (!Number.isInteger(statusColumnId) || statusColumnId <= 0) {
+                    return {
+                        path: ['date', 'status_column_id'],
+                        message: 'O modo COMPLETION_DATE exige o ID de uma coluna STATUS válida.'
+                    }
+                }
+            } else if (statusColumnId !== undefined) {
+                return {
+                    path: ['date', 'status_column_id'],
+                    message: 'A associação com STATUS só pode ser utilizada no modo COMPLETION_DATE.'
                 }
             }
 
@@ -222,5 +252,6 @@ module.exports = {
     DATE_MODE_REGISTRY,
     getColumnTypeDefinition,
     getColumnSettingsValidationIssue,
-    getColumnDefaultValue
+    getColumnDefaultValue,
+    getDateAtTimeZone
 }

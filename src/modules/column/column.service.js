@@ -50,11 +50,8 @@ const ColumnService = {
     async create({ user, boardId, name, dataType, options, formulaExpression, settings }) {
         const { workspaceId } = await PermissionService.check(RESOURCE_TYPES.BOARD, boardId, user, PERMISSION_LEVELS.ADMIN)
 
-        _validateColumnSettings({
-            dataType,
-            settings,
-            options
-        })
+        _validateColumnSettings({ dataType, settings, options })
+        await _validateDateStatusAssociation({ boardId, dataType, settings })
 
         const nextOrder = await ColumnRepository.findMaxOrder(boardId)
 
@@ -167,11 +164,12 @@ const ColumnService = {
                 updateData.formula_expression = null
             }
 
-            _validateColumnSettings({
-                dataType: effectiveDataType,
-                settings: effectiveSettings,
-                options: effectiveOptions
-            })
+            _validateColumnSettings({ dataType: effectiveDataType, settings: effectiveSettings, options: effectiveOptions })
+            await _validateDateStatusAssociation({ boardId, dataType: effectiveDataType, settings: effectiveSettings, columnId, tx })
+
+            if (currentColumn.data_type === 'STATUS' && effectiveDataType !== 'STATUS') {
+                await _validateStatusColumnReferences({ columnId, tx })
+            }
 
             if (hasDataTypeChanged || data.settings !== undefined) {
                 updateData.settings = effectiveSettings
@@ -262,6 +260,10 @@ const ColumnService = {
         }
 
         const result = await TransactionManager.run(async (tx) => {
+            if (column.data_type === 'STATUS') {
+                await _validateStatusColumnReferences({ columnId, tx })
+            }
+
             const deletedColumn = await ColumnRepository.softDelete(columnId, tx)
 
             await ColumnRepository.decrementOrderAfter(boardId, column.order, tx)
@@ -393,6 +395,34 @@ const _validateColumnSettings = ({ dataType, settings, options }) => {
     if (issue) {
         throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION(issue.message))
     }
+}
+
+const _validateDateStatusAssociation = async ({ boardId, dataType, settings, columnId = null, tx = null }) => {
+    if (dataType !== 'DATE' || settings?.date?.mode !== 'COMPLETION_DATE') {
+        return
+    }
+
+    const statusColumnId = settings.date.status_column_id
+
+    if (columnId && statusColumnId === columnId) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('Uma coluna DATE não pode ser associada a ela mesma.'))
+    }
+
+    const statusColumn = await ColumnRepository.findByIdBasic(statusColumnId, tx)
+
+    const isValidStatusColumn = (statusColumn && !statusColumn.deleted_at && statusColumn.board_id === boardId && statusColumn.data_type === 'STATUS')
+
+    if (!isValidStatusColumn) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('A coluna associada ao COMPLETION_DATE deve ser uma coluna STATUS ativa do mesmo quadro.'))
+    }
+}
+
+const _validateStatusColumnReferences = async ({ columnId, tx = null }) => {
+    const referencesCount = await ColumnRepository.countActiveCompletionDateReferences(columnId, tx)
+
+    if (referencesCount === 0) return
+
+    throw new ConflictError(ERROR_CATALOG.CONFLICT.STATUS_COLUMN_IN_USE(referencesCount))
 }
 
 const _checkForDuplicateRestriction = (restrictions) => {

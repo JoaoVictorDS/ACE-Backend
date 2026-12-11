@@ -52,8 +52,10 @@ const ColumnRepository = {
         })
     },
 
-    async findByIdForValueValidation(columnId) {
-        return prisma.column.findUnique({
+    async findByIdForValueValidation(columnId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.findUnique({
             where: { id: columnId },
             select: {
                 id: true,
@@ -94,6 +96,38 @@ const ColumnRepository = {
         return client.column.findMany({
             where: { board_id: { in: boardIds } },
             select: { id: true }
+        })
+    },
+
+    async findActiveCompletionDateColumnsByStatusColumn(statusColumnId, boardId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.findMany({
+            where: {
+                board_id: boardId,
+                data_type: 'DATE',
+                deleted_at: null,
+                AND: [
+                    {
+                        settings: {
+                            path: ['date', 'mode'],
+                            equals: 'COMPLETION_DATE'
+                        }
+                    },
+                    {
+                        settings: {
+                            path: ['date', 'status_column_id'],
+                            equals: statusColumnId
+                        }
+                    }
+                ]
+            },
+            select: {
+                id: true,
+                name: true,
+                data_type: true
+            },
+            orderBy: { id: 'asc' }
         })
     },
 
@@ -192,6 +226,31 @@ const ColumnRepository = {
     async countByBoard(boardId) {
         return prisma.column.count({
             where: { board_id: boardId }
+        })
+    },
+
+    async countActiveCompletionDateReferences(statusColumnId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.count({
+            where: {
+                data_type: 'DATE',
+                deleted_at: null,
+                AND: [
+                    {
+                        settings: {
+                            path: ['date', 'mode'],
+                            equals: 'COMPLETION_DATE'
+                        }
+                    },
+                    {
+                        settings: {
+                            path: ['date', 'status_column_id'],
+                            equals: statusColumnId
+                        }
+                    }
+                ]
+            }
         })
     },
 

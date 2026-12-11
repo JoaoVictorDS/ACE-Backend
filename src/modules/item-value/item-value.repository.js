@@ -17,8 +17,10 @@ const ItemValueRepository = {
         })
     },
 
-    async findByItemAndColumn(itemId, columnId) {
-        return prisma.itemValue.findUnique({
+    async findByItemAndColumn(itemId, columnId, tx = null) {
+        const client = tx || prisma
+
+        return client.itemValue.findUnique({
             where: { item_id_column_id: { item_id: itemId, column_id: columnId } }
         })
     },
