@@ -126,13 +126,31 @@ const deadlineColumnSettingsSchema = z.object({
     }).strict()
 }).strict()
 
+const statusColumnSettingsSchema = z.object({
+    version: z.literal(1),
+
+    status: z.object({
+        default_value: z.enum([
+            'NOT_STARTED',
+            'IN_PROGRESS',
+            'WAITING',
+            'BLOCKED',
+            'COMPLETED',
+            'CANCELED'
+        ], {
+            error: 'Valor inicial inválido para a coluna STATUS.'
+        })
+    }).strict()
+}).strict()
+
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,
     longTextColumnSettingsSchema,
     selectColumnSettingsSchema,
     numberColumnSettingsSchema,
     dateColumnSettingsSchema,
-    deadlineColumnSettingsSchema
+    deadlineColumnSettingsSchema,
+    statusColumnSettingsSchema
 ]).nullable().optional()
 
 const columnBodyFields = {

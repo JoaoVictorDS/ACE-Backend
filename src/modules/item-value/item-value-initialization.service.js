@@ -2,6 +2,7 @@
 const ColumnRepository = require('../column/column.repository')
 const ItemValueRepository = require('./item-value.repository')
 const DeadlineNumberSyncService = require('./deadline-number-sync.service')
+const StatusValueSyncService = require('./status-value-sync.service')
 const { getColumnDefaultValue } = require('../column/column-type.registry')
 
 const ItemValueInitializationService = {
@@ -49,6 +50,27 @@ const ItemValueInitializationService = {
                 itemId,
                 numberColumnId: column.id,
                 duration: initialNumberValue.value,
+                tx
+            })
+        }
+
+        for (const column of columns) {
+            if (column.data_type !== 'STATUS') {
+                continue
+            }
+
+            const initialStatus = initialValuesByColumnId.get(column.id)
+
+            if (!initialStatus) {
+                continue
+            }
+
+            await StatusValueSyncService.syncFromStatus({
+                boardId,
+                itemId,
+                statusColumnId: column.id,
+                status: initialStatus.value,
+                previousStatus: '',
                 tx
             })
         }

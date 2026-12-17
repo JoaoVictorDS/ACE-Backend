@@ -5,6 +5,15 @@ const NUMBER_FORMAT_PATTERNS = Object.freeze({
     DECIMAL: /^-?\d+(?:\.\d+)?$/
 })
 
+const STATUS_VALUES = Object.freeze([
+    'NOT_STARTED',
+    'IN_PROGRESS',
+    'WAITING',
+    'BLOCKED',
+    'COMPLETED',
+    'CANCELED'
+])
+
 const isValidISODate = (value) => {
     if (typeof value !== 'string') return false
 
@@ -287,6 +296,25 @@ const COLUMN_TYPE_REGISTRY = {
         }
     },
 
+    STATUS: {
+        settingsKey: 'status',
+
+        getDefaultValue: (settings) => settings?.status?.default_value ?? null,
+
+        validateSettings: ({ settings }) => {
+            const defaultValue = settings?.status?.default_value
+
+            if (defaultValue === undefined || STATUS_VALUES.includes(defaultValue)) {
+                return null
+            }
+
+            return {
+                path: ['status', 'default_value'],
+                message: 'O valor inicial deve corresponder a um dos status válidos.'
+            }
+        }
+    },
+
     DEADLINE: {
         settingsKey: 'deadline',
 
@@ -330,6 +358,8 @@ module.exports = {
     COLUMN_TYPE_REGISTRY,
     DATE_MODE_REGISTRY,
     DEADLINE_HOLIDAY_SOURCES,
+    NUMBER_FORMAT_PATTERNS,
+    STATUS_VALUES,
     getColumnTypeDefinition,
     getColumnSettingsValidationIssue,
     getColumnDefaultValue,

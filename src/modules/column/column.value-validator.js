@@ -2,20 +2,7 @@ const BoardMemberRepository = require('../board-member/board-member.repository')
 const { ValidationError } = require('../../shared/errors')
 const { splitIdList } = require('../../shared/utils')
 const ERROR_CATALOG = require('../../shared/errors/error-catalog')
-
-const STATUS_VALUES = Object.freeze([
-    'NOT_STARTED',
-    'IN_PROGRESS',
-    'WAITING',
-    'BLOCKED',
-    'COMPLETED',
-    'CANCELED'
-])
-
-const NUMBER_FORMAT_PATTERNS = Object.freeze({
-    INTEGER: /^-?\d+$/,
-    DECIMAL: /^-?\d+(?:\.\d+)?$/
-})
+const { STATUS_VALUES, NUMBER_FORMAT_PATTERNS } = require('./column-type.registry')
 
 class ColumnValueValidator {
 
