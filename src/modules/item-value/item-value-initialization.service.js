@@ -1,5 +1,7 @@
+
 const ColumnRepository = require('../column/column.repository')
 const ItemValueRepository = require('./item-value.repository')
+const DeadlineNumberSyncService = require('./deadline-number-sync.service')
 const { getColumnDefaultValue } = require('../column/column-type.registry')
 
 const ItemValueInitializationService = {
@@ -8,11 +10,7 @@ const ItemValueInitializationService = {
         const columns = await ColumnRepository.findByBoardForInitialization(boardId, tx)
 
         const itemValues = columns.reduce((values, column) => {
-            const defaultValue = getColumnDefaultValue(
-                column.data_type,
-                column.settings,
-                context
-            )
+            const defaultValue = getColumnDefaultValue(column.data_type, column.settings, context)
 
             if (defaultValue === null || defaultValue === undefined || (typeof defaultValue === 'string' && defaultValue.trim().length === 0)) {
                 return values
@@ -32,6 +30,28 @@ const ItemValueInitializationService = {
         }
 
         await ItemValueRepository.createMany(itemValues, tx)
+
+        const initialValuesByColumnId = new Map(itemValues.map(itemValue => [itemValue.column_id, itemValue]))
+
+        for (const column of columns) {
+            if (column.data_type !== 'NUMBER') {
+                continue
+            }
+
+            const initialNumberValue = initialValuesByColumnId.get(column.id)
+
+            if (!initialNumberValue) {
+                continue
+            }
+
+            await DeadlineNumberSyncService.syncFromNumber({
+                boardId,
+                itemId,
+                numberColumnId: column.id,
+                duration: initialNumberValue.value,
+                tx
+            })
+        }
 
         return ItemValueRepository.findByItem(itemId, tx)
     }

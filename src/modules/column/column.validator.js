@@ -1,6 +1,6 @@
 const { z } = require('zod')
 const { board_id, column_id, name, force, new_order } = require('../../shared/validators/common.fields')
-const { getColumnSettingsValidationIssue } = require('./column-type.registry')
+const { getColumnSettingsValidationIssue, DEADLINE_HOLIDAY_SOURCES } = require('./column-type.registry')
 
 const ColumnTypesEnum = z.enum([
     'TEXT',
@@ -8,13 +8,14 @@ const ColumnTypesEnum = z.enum([
     'SELECT',
     'USER',
     'DATE',
+    'DEADLINE',
     'NUMBER',
     'FORMULA',
     'STATUS',
 ], {
     error: (issue) => issue.input === undefined
         ? 'O campo "data_type" é obrigatório'
-        : 'Tipo inválido em "data_type". Use "TEXT", "LONG_TEXT", "SELECT", "USER", "DATE", "NUMBER", "FORMULA" ou "STATUS"'
+        : 'Tipo inválido em "data_type". Use "TEXT", "LONG_TEXT", "SELECT", "USER", "DATE", "DEADLINE", "NUMBER", "FORMULA" ou "STATUS"'
 })
 
 const BoardRolesEnum = z.enum(['VIEWER', 'EDITOR'])
@@ -99,12 +100,39 @@ const dateColumnSettingsSchema = z.object({
     }
 })
 
+const deadlineColumnSettingsSchema = z.object({
+    version: z.literal(1),
+
+    deadline: z.object({
+        number_column_id: z.number()
+            .int()
+            .positive('O ID da coluna NUMBER deve ser positivo.')
+            .optional(),
+
+        status_column_id: z.number()
+            .int()
+            .positive('O ID da coluna STATUS deve ser positivo.')
+            .optional(),
+
+        include_start_date: z.boolean(),
+
+        count_weekends: z.boolean(),
+
+        holiday_sources: z.array(
+            z.enum(DEADLINE_HOLIDAY_SOURCES, {
+                error: 'Fonte de feriado inválida.'
+            })
+        )
+    }).strict()
+}).strict()
+
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,
     longTextColumnSettingsSchema,
     selectColumnSettingsSchema,
     numberColumnSettingsSchema,
-    dateColumnSettingsSchema
+    dateColumnSettingsSchema,
+    deadlineColumnSettingsSchema
 ]).nullable().optional()
 
 const columnBodyFields = {

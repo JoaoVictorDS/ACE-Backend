@@ -40,10 +40,18 @@ class ColumnValueValidator {
      * Valida e normaliza valor conforme tipo de coluna
      * @param {object} column - Coluna com { data_type, options, board_id }
      * @param {*} value - Valor a validar
-     * @returns {Promise<string>} Valor normalizado
+     * @returns {Promise<string | { start_date: string|null, due_date: string|null }>} Valor normalizado
      * @throws {ValidationError} Se valor inválido
      */
     static async validate(column, value) {
+        if (column.data_type === 'DEADLINE') {
+            if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
+                return ''
+            }
+
+            return this._validateDeadline(value, column.name)
+        }
+
         if (this._isEmpty(value)) {
             return ''
         }
@@ -84,6 +92,87 @@ class ColumnValueValidator {
             default:
                 return sentValue
         }
+    }
+
+    /**
+ * Valida valor DEADLINE
+ * @private
+ * @param {*} value
+ * @param {string} columnName
+ * @returns {{ start_date: string|null, due_date: string|null }}
+ * @throws {ValidationError}
+ */
+    static _validateDeadline(value, columnName) {
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    'deve ser um objeto de prazo válido'
+                )
+            )
+        }
+
+        const allowedProperties = ['start_date', 'due_date']
+        const receivedProperties = Object.keys(value)
+
+        const hasInvalidProperties = receivedProperties.some(
+            property => !allowedProperties.includes(property)
+        )
+
+        const hasMissingProperties = allowedProperties.some(
+            property => !Object.prototype.hasOwnProperty.call(value, property)
+        )
+
+        if (hasInvalidProperties || hasMissingProperties) {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    'deve possuir somente as propriedades start_date e due_date'
+                )
+            )
+        }
+
+        const startDate = this._validateDeadlineDate(value.start_date, columnName, 'início')
+        const dueDate = this._validateDeadlineDate(value.due_date, columnName, 'prazo final')
+
+        if (startDate && dueDate && dueDate < startDate) {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    'não pode possuir prazo final anterior à data de início'
+                )
+            )
+        }
+
+        return {
+            start_date: startDate,
+            due_date: dueDate
+        }
+    }
+
+    /**
+     * Valida uma data opcional do DEADLINE
+     * @private
+     * @param {*} value
+     * @param {string} columnName
+     * @param {string} fieldLabel
+     * @returns {string|null}
+     */
+    static _validateDeadlineDate(value, columnName, fieldLabel) {
+        if (value === null || value === '') {
+            return null
+        }
+
+        if (typeof value !== 'string') {
+            throw new ValidationError(
+                ERROR_CATALOG.VALIDATION.INVALID_COLUMN_VALUE(
+                    columnName,
+                    `a data de ${fieldLabel} deve ser uma string no formato YYYY-MM-DD`
+                )
+            )
+        }
+
+        return this._validateDate(value, columnName)
     }
 
     /**

@@ -348,8 +348,8 @@ const ERROR_CATALOG = {
         },
         STATUS_COLUMN_IN_USE: (referencesCount) => {
             const referencesLabel = referencesCount === 1
-                ? '1 coluna DATE'
-                : `${referencesCount} colunas DATE`
+                ? '1 coluna vinculada'
+                : `${referencesCount} colunas vinculadas`
 
             const associationAction = referencesCount === 1
                 ? 'Remova essa associação'
@@ -357,7 +357,21 @@ const ERROR_CATALOG = {
 
             return {
                 code: 'CONFLICT',
-                message: `Não é possível excluir esta coluna STATUS nem alterar seu tipo enquanto ela estiver vinculada a ${referencesLabel}. ${associationAction} antes de continuar.`
+                message: `Não é possível excluir esta coluna STATUS nem alterar seu tipo enquanto possuir ${referencesLabel}. ${associationAction} antes de continuar.`
+            }
+        },
+        NUMBER_COLUMN_IN_USE: (referencesCount) => {
+            const referencesLabel = referencesCount === 1
+                ? '1 coluna DEADLINE vinculada'
+                : `${referencesCount} colunas DEADLINE vinculadas`
+
+            const associationAction = referencesCount === 1
+                ? 'Remova essa associação'
+                : 'Remova essas associações'
+
+            return {
+                code: 'CONFLICT',
+                message: `Não é possível excluir esta coluna NUMBER nem alterar seu tipo ou formato enquanto houver ${referencesLabel}. ${associationAction} antes de continuar.`
             }
         },
     },

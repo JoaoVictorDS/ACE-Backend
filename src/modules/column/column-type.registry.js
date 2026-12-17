@@ -1,3 +1,5 @@
+const appConfig = require('../../config/app.config')
+
 const NUMBER_FORMAT_PATTERNS = Object.freeze({
     INTEGER: /^-?\d+$/,
     DECIMAL: /^-?\d+(?:\.\d+)?$/
@@ -21,7 +23,7 @@ const getDateAtTimeZone = (value, timeZone) => {
 
     if (!Number.isFinite(date.getTime())) return null
 
-    const resolvedTimeZone = timeZone ?? process.env.APP_TIMEZONE ?? 'UTC'
+    const resolvedTimeZone = timeZone ?? appConfig.timeZone
 
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: resolvedTimeZone,
@@ -101,6 +103,77 @@ const DATE_MODE_REGISTRY = {
             return null
         }
     }
+}
+
+const DEADLINE_HOLIDAY_SOURCES = Object.freeze([
+    'NATIONAL',
+    'STATE',
+    'CUSTOM'
+])
+
+const isValidOptionalColumnId = (columnId) => {
+    return columnId === undefined || (
+        Number.isInteger(columnId) &&
+        columnId > 0
+    )
+}
+
+const isValidHolidaySources = (holidaySources) => {
+    return (
+        Array.isArray(holidaySources) &&
+        new Set(holidaySources).size === holidaySources.length &&
+        holidaySources.every(source => DEADLINE_HOLIDAY_SOURCES.includes(source))
+    )
+}
+
+const getDeadlineSettingsValidationIssue = ({ settings }) => {
+    const deadlineSettings = settings?.deadline
+
+    if (!deadlineSettings || typeof deadlineSettings !== 'object' || Array.isArray(deadlineSettings)) {
+        return {
+            path: ['deadline'],
+            message: 'As configurações da coluna DEADLINE são inválidas.'
+        }
+    }
+
+    const { number_column_id, status_column_id, include_start_date, count_weekends, holiday_sources } = deadlineSettings
+
+    if (!isValidOptionalColumnId(number_column_id)) {
+        return {
+            path: ['deadline', 'number_column_id'],
+            message: 'A associação com NUMBER deve informar um ID de coluna inteiro positivo.'
+        }
+    }
+
+    if (!isValidOptionalColumnId(status_column_id)) {
+        return {
+            path: ['deadline', 'status_column_id'],
+            message: 'A associação com STATUS deve informar um ID de coluna inteiro positivo.'
+        }
+    }
+
+    if (typeof include_start_date !== 'boolean') {
+        return {
+            path: ['deadline', 'include_start_date'],
+            message: 'A configuração include_start_date deve ser um valor booleano.'
+        }
+    }
+
+    if (typeof count_weekends !== 'boolean') {
+        return {
+            path: ['deadline', 'count_weekends'],
+            message: 'A configuração count_weekends deve ser um valor booleano.'
+        }
+    }
+
+    if (!isValidHolidaySources(holiday_sources)) {
+        return {
+            path: ['deadline', 'holiday_sources'],
+            message: 'As fontes de feriados informadas são inválidas.'
+        }
+    }
+
+    return null
 }
 
 const COLUMN_TYPE_REGISTRY = {
@@ -212,6 +285,12 @@ const COLUMN_TYPE_REGISTRY = {
                 settings
             }) ?? null
         }
+    },
+
+    DEADLINE: {
+        settingsKey: 'deadline',
+
+        validateSettings: getDeadlineSettingsValidationIssue
     }
 }
 
@@ -250,6 +329,7 @@ const getColumnDefaultValue = (dataType, settings, context = {}) => {
 module.exports = {
     COLUMN_TYPE_REGISTRY,
     DATE_MODE_REGISTRY,
+    DEADLINE_HOLIDAY_SOURCES,
     getColumnTypeDefinition,
     getColumnSettingsValidationIssue,
     getColumnDefaultValue,

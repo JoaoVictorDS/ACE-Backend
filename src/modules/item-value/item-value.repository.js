@@ -43,8 +43,10 @@ const ItemValueRepository = {
         })
     },
 
-    async countItemValuesByColumn(columnId) {
-        return prisma.itemValue.count({
+    async countItemValuesByColumn(columnId, tx = null) {
+        const client = tx || prisma
+
+        return client.itemValue.count({
             where: {
                 column_id: columnId,
                 item: { deleted_at: null }

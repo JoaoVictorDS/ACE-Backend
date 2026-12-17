@@ -52,6 +52,7 @@ const ColumnService = {
 
         _validateColumnSettings({ dataType, settings, options })
         await _validateDateStatusAssociation({ boardId, dataType, settings })
+        await _validateDeadlineAssociations({ boardId, dataType, settings })
 
         const nextOrder = await ColumnRepository.findMaxOrder(boardId)
 
@@ -166,9 +167,14 @@ const ColumnService = {
 
             _validateColumnSettings({ dataType: effectiveDataType, settings: effectiveSettings, options: effectiveOptions })
             await _validateDateStatusAssociation({ boardId, dataType: effectiveDataType, settings: effectiveSettings, columnId, tx })
+            await _validateDeadlineAssociations({ boardId, dataType: effectiveDataType, settings: effectiveSettings, columnId, tx })
 
             if (currentColumn.data_type === 'STATUS' && effectiveDataType !== 'STATUS') {
                 await _validateStatusColumnReferences({ columnId, tx })
+            }
+
+            if (currentColumn.data_type === 'NUMBER' && (effectiveDataType !== 'NUMBER' || effectiveSettings?.number?.format !== 'INTEGER')) {
+                await _validateNumberColumnReferences({ columnId, tx })
             }
 
             if (hasDataTypeChanged || data.settings !== undefined) {
@@ -251,25 +257,38 @@ const ColumnService = {
     async delete({ user, columnId, force = false }) {
         const { boardId, workspaceId } = await PermissionService.check(RESOURCE_TYPES.COLUMN, columnId, user, PERMISSION_LEVELS.ADMIN)
 
-        const column = await ColumnRepository.findByIdBasic(columnId)
-        if (!column) throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.COLUMN)
-
-        const affectedValuesCount = await ItemValueRepository.countItemValuesByColumn(columnId)
-        if (!force && affectedValuesCount > 0) {
-            throw new ConflictError(ERROR_CATALOG.CONFLICT.RESOURCE_HAS_CONTENT('a coluna', `${affectedValuesCount} itens`))
-        }
-
         const result = await TransactionManager.run(async (tx) => {
+            const column = await ColumnRepository.findByIdBasic(columnId, tx)
+
+            if (!column) {
+                throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.COLUMN)
+            }
+
             if (column.data_type === 'STATUS') {
                 await _validateStatusColumnReferences({ columnId, tx })
+            }
+
+            if (column.data_type === 'NUMBER') {
+                await _validateNumberColumnReferences({ columnId, tx })
+            }
+
+            const affectedValuesCount = await ItemValueRepository.countItemValuesByColumn(columnId, tx)
+
+            if (!force && affectedValuesCount > 0) {
+                throw new ConflictError(ERROR_CATALOG.CONFLICT.RESOURCE_HAS_CONTENT('a coluna', `${affectedValuesCount} itens`))
             }
 
             const deletedColumn = await ColumnRepository.softDelete(columnId, tx)
 
             await ColumnRepository.decrementOrderAfter(boardId, column.order, tx)
 
-            return deletedColumn
+            return {
+                column,
+                deletedColumn
+            }
         })
+
+        const { column, deletedColumn } = result
 
         EventPublisher.publish({
             actor: user,
@@ -278,7 +297,11 @@ const ColumnService = {
             action: 'DELETE',
             entityType: ENTITY_TYPES.COLUMN,
             entityId: columnId,
-            resource: { workspaceId, boardId, column: { id: column.id, name: column.name } },
+            resource: {
+                workspaceId,
+                boardId,
+                column: { id: column.id, name: column.name }
+            },
             changes: {
                 before: column.name,
                 after: null
@@ -299,7 +322,7 @@ const ColumnService = {
             }
         })
 
-        return result
+        return deletedColumn
     },
 
     async move({ user, columnId, newOrder }) {
@@ -417,8 +440,80 @@ const _validateDateStatusAssociation = async ({ boardId, dataType, settings, col
     }
 }
 
+const _validateDeadlineNumberAssociation = async ({ boardId, numberColumnId, tx = null }) => {
+    if (numberColumnId === undefined) return
+
+    const numberColumn = await ColumnRepository.findByIdBasic(numberColumnId, tx)
+
+    const isValidNumberColumn = (
+        numberColumn &&
+        !numberColumn.deleted_at &&
+        numberColumn.board_id === boardId &&
+        numberColumn.data_type === 'NUMBER' &&
+        numberColumn.settings?.number?.format === 'INTEGER'
+    )
+
+    if (!isValidNumberColumn) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('A coluna associada ao DEADLINE deve ser uma coluna NUMBER com formato INTEGER ativa do mesmo quadro.'))
+    }
+}
+
+const _validateDeadlineStatusAssociation = async ({ boardId, statusColumnId, tx = null }) => {
+    if (statusColumnId === undefined) return
+
+    const statusColumn = await ColumnRepository.findByIdBasic(statusColumnId, tx)
+
+    const isValidStatusColumn = (
+        statusColumn &&
+        !statusColumn.deleted_at &&
+        statusColumn.board_id === boardId &&
+        statusColumn.data_type === 'STATUS'
+    )
+
+    if (!isValidStatusColumn) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('A coluna associada ao DEADLINE deve ser uma coluna STATUS ativa do mesmo quadro.'))
+    }
+}
+
+const _validateDeadlineAssociations = async ({ boardId, dataType, settings, columnId = null, tx = null }) => {
+    if (dataType !== 'DEADLINE' || !settings?.deadline) return
+
+    const { number_column_id, status_column_id } = settings.deadline
+
+    if (columnId && (number_column_id === columnId || status_column_id === columnId)) {
+        throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION('Uma coluna DEADLINE não pode ser associada a ela mesma.'))
+    }
+
+    await Promise.all([
+        _validateDeadlineNumberAssociation({
+            boardId,
+            numberColumnId: number_column_id,
+            tx
+        }),
+
+        _validateDeadlineStatusAssociation({
+            boardId,
+            statusColumnId: status_column_id,
+            tx
+        })
+    ])
+}
+
+const _validateNumberColumnReferences = async ({ columnId, tx = null }) => {
+    const referencesCount = await ColumnRepository.countActiveDeadlineNumberReferences(columnId, tx)
+
+    if (referencesCount === 0) return
+
+    throw new ConflictError(ERROR_CATALOG.CONFLICT.NUMBER_COLUMN_IN_USE(referencesCount))
+}
+
 const _validateStatusColumnReferences = async ({ columnId, tx = null }) => {
-    const referencesCount = await ColumnRepository.countActiveCompletionDateReferences(columnId, tx)
+    const [completionDateReferencesCount, deadlineReferencesCount] = await Promise.all([
+        ColumnRepository.countActiveCompletionDateReferences(columnId, tx),
+        ColumnRepository.countActiveDeadlineStatusReferences(columnId, tx)
+    ])
+
+    const referencesCount = completionDateReferencesCount + deadlineReferencesCount
 
     if (referencesCount === 0) return
 

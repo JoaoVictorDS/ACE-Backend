@@ -31,6 +31,7 @@ enum ColumnDataType {
   SELECT
   USER
   DATE
+  DEADLINE
   NUMBER
   FORMULA
   STATUS

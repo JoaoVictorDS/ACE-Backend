@@ -7,6 +7,9 @@ const requiredEnvVars = [
     'JWT_SECRET',
     'JWT_REFRESH_SECRET',
     'CLIENT_URL',
+    'APP_TIMEZONE',
+    'APP_COUNTRY_CODE',
+    'APP_STATE_CODE',
 ]
 
 const missingEnvVars = requiredEnvVars.filter(
@@ -18,11 +21,43 @@ if (missingEnvVars.length > 0) {
     process.exit(1)
 }
 
+const invalidEnvVars = []
+
+if (!/^[A-Z]{2}$/.test(process.env.APP_COUNTRY_CODE)) {
+    invalidEnvVars.push('APP_COUNTRY_CODE')
+}
+
+if (!/^[A-Z]{2}$/.test(process.env.APP_STATE_CODE)) {
+    invalidEnvVars.push('APP_STATE_CODE')
+}
+
+try {
+    new Intl.DateTimeFormat('en-US', {
+        timeZone: process.env.APP_TIMEZONE
+    }).format(new Date())
+} catch {
+    invalidEnvVars.push('APP_TIMEZONE')
+}
+
+if (invalidEnvVars.length > 0) {
+    logger.fatal(
+        { invalidEnvVars },
+        'Variáveis de localização ou fuso horário inválidas'
+    )
+    process.exit(1)
+}
+
 const appConfig = {
     port: process.env.PORT || 3001,
     nodeEnv: process.env.NODE_ENV || 'development',
     isDevelopment: process.env.NODE_ENV === 'development',
     isProduction: process.env.NODE_ENV === 'production',
+    timeZone: process.env.APP_TIMEZONE,
+
+    location: {
+        countryCode: process.env.APP_COUNTRY_CODE,
+        stateCode: process.env.APP_STATE_CODE,
+    },
 
     database: {
         url: process.env.DATABASE_URL,

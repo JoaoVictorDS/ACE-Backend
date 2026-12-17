@@ -61,7 +61,8 @@ const ColumnRepository = {
                 id: true,
                 name: true,
                 data_type: true,
-                options: true
+                options: true,
+                settings: true
             }
         })
     },
@@ -126,6 +127,51 @@ const ColumnRepository = {
                 id: true,
                 name: true,
                 data_type: true
+            },
+            orderBy: { id: 'asc' }
+        })
+    },
+
+    async findActiveDeadlineColumnsByStatusColumn(statusColumnId, boardId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.findMany({
+            where: {
+                board_id: boardId,
+                data_type: 'DEADLINE',
+                deleted_at: null,
+                settings: {
+                    path: ['deadline', 'status_column_id'],
+                    equals: statusColumnId
+                }
+            },
+            select: {
+                id: true,
+                name: true,
+                data_type: true
+            },
+            orderBy: { id: 'asc' }
+        })
+    },
+
+    async findActiveDeadlineColumnsByNumberColumn(numberColumnId, boardId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.findMany({
+            where: {
+                board_id: boardId,
+                data_type: 'DEADLINE',
+                deleted_at: null,
+                settings: {
+                    path: ['deadline', 'number_column_id'],
+                    equals: numberColumnId
+                }
+            },
+            select: {
+                id: true,
+                name: true,
+                data_type: true,
+                settings: true
             },
             orderBy: { id: 'asc' }
         })
@@ -250,6 +296,36 @@ const ColumnRepository = {
                         }
                     }
                 ]
+            }
+        })
+    },
+
+    async countActiveDeadlineNumberReferences(numberColumnId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.count({
+            where: {
+                data_type: 'DEADLINE',
+                deleted_at: null,
+                settings: {
+                    path: ['deadline', 'number_column_id'],
+                    equals: numberColumnId
+                }
+            }
+        })
+    },
+
+    async countActiveDeadlineStatusReferences(statusColumnId, tx = null) {
+        const client = tx || prisma
+
+        return client.column.count({
+            where: {
+                data_type: 'DEADLINE',
+                deleted_at: null,
+                settings: {
+                    path: ['deadline', 'status_column_id'],
+                    equals: statusColumnId
+                }
             }
         })
     },
