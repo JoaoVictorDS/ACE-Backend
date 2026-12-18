@@ -16,7 +16,8 @@ const theme = z.preprocess(
 ).optional()
 
 const preferences = z.object({
-    theme
+    theme,
+    sidebar_hidden: z.boolean().optional()
 }).optional()
 
 const userBodyFields = {

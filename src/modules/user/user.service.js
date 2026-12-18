@@ -76,7 +76,9 @@ const UserService = {
         const dataToUpdate = {}
         const hasNameChanged = name && name !== current.name
         const hasEmailChanged = email && email !== current.email
-        const hasPreferencesChanged = preferences && preferences !== current.preferences
+        const updatedPreferences = preferences !== undefined
+            ? _mergePreferences(current.preferences, preferences)
+            : null
 
         if (hasNameChanged) dataToUpdate.name = name
         if (hasEmailChanged) {
@@ -84,7 +86,7 @@ const UserService = {
             if (emailExists) throw new ConflictError(ERROR_CATALOG.CONFLICT.DUPLICATE_EMAIL)
             dataToUpdate.email = email
         }
-        if (hasPreferencesChanged) dataToUpdate.preferences = preferences
+        if (updatedPreferences) dataToUpdate.preferences = updatedPreferences
 
         if (Object.keys(dataToUpdate).length === 0) return current
 
@@ -119,7 +121,9 @@ const UserService = {
         const hasNameChanged = name && name !== user.name
         const hasEmailChanged = email && email !== user.email
         const hasRoleChanged = role && role !== user.role
-        const hasPreferencesChanged = preferences && preferences !== user.preferences
+        const updatedPreferences = preferences !== undefined
+            ? _mergePreferences(user.preferences, preferences)
+            : null
 
         if (hasNameChanged) dataToUpdate.name = name
         if (hasEmailChanged) {
@@ -136,7 +140,7 @@ const UserService = {
             }
             dataToUpdate.role = role
         }
-        if (hasPreferencesChanged) dataToUpdate.preferences = preferences
+        if (updatedPreferences) dataToUpdate.preferences = updatedPreferences
 
         if (Object.keys(dataToUpdate).length === 0) return user
 
@@ -189,6 +193,21 @@ const UserService = {
         return await UserRepository.reactivate(targetUserId)
     },
 
+}
+
+const _mergePreferences = (currentPreferences, incomingPreferences) => {
+    const current = currentPreferences && typeof currentPreferences === 'object' && !Array.isArray(currentPreferences)
+        ? currentPreferences
+        : {}
+
+    const hasChanges = Object.entries(incomingPreferences).some(([key, value]) => current[key] !== value)
+
+    if (!hasChanges) return null
+
+    return {
+        ...current,
+        ...incomingPreferences
+    }
 }
 
 module.exports = UserService
