@@ -51,6 +51,7 @@ const ColumnService = {
         const { workspaceId } = await PermissionService.check(RESOURCE_TYPES.BOARD, boardId, user, PERMISSION_LEVELS.ADMIN)
 
         _validateColumnSettings({ dataType, settings, options })
+        await _validateUserDefaultValueAssociation({ boardId, dataType, settings, columnName: name })
         await _validateDateStatusAssociation({ boardId, dataType, settings })
         await _validateDeadlineAssociations({ boardId, dataType, settings })
 
@@ -166,6 +167,7 @@ const ColumnService = {
             }
 
             _validateColumnSettings({ dataType: effectiveDataType, settings: effectiveSettings, options: effectiveOptions })
+            await _validateUserDefaultValueAssociation({ boardId, dataType: effectiveDataType, settings: effectiveSettings, columnName: updateData.name ?? currentColumn.name })
             await _validateDateStatusAssociation({ boardId, dataType: effectiveDataType, settings: effectiveSettings, columnId, tx })
             await _validateDeadlineAssociations({ boardId, dataType: effectiveDataType, settings: effectiveSettings, columnId, tx })
 
@@ -418,6 +420,16 @@ const _validateColumnSettings = ({ dataType, settings, options }) => {
     if (issue) {
         throw new ValidationError(ERROR_CATALOG.VALIDATION.INVALID_ACTION(issue.message))
     }
+}
+
+const _validateUserDefaultValueAssociation = async ({ boardId, dataType, settings, columnName }) => {
+    if (dataType !== 'USER') return
+
+    const userIds = settings?.user?.default_value
+
+    if (userIds === undefined) return
+
+    await ColumnValueValidator.validateUserMembership(boardId, userIds, columnName)
 }
 
 const _validateDateStatusAssociation = async ({ boardId, dataType, settings, columnId = null, tx = null }) => {

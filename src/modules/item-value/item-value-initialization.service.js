@@ -1,6 +1,7 @@
 
 const ColumnRepository = require('../column/column.repository')
 const ItemValueRepository = require('./item-value.repository')
+const ItemAssigneeService = require('../item/item-assignee.service')
 const DeadlineNumberSyncService = require('./deadline-number-sync.service')
 const StatusValueSyncService = require('./status-value-sync.service')
 const { getColumnDefaultValue } = require('../column/column-type.registry')
@@ -33,6 +34,25 @@ const ItemValueInitializationService = {
         await ItemValueRepository.createMany(itemValues, tx)
 
         const initialValuesByColumnId = new Map(itemValues.map(itemValue => [itemValue.column_id, itemValue]))
+
+        for (const column of columns) {
+            if (column.data_type !== 'USER') {
+                continue
+            }
+
+            const initialUserValue = initialValuesByColumnId.get(column.id)
+
+            if (!initialUserValue) {
+                continue
+            }
+
+            await ItemAssigneeService.sync(tx, {
+                itemId,
+                columnId: column.id,
+                oldValue: '',
+                newValue: initialUserValue.value
+            })
+        }
 
         for (const column of columns) {
             if (column.data_type !== 'NUMBER') {

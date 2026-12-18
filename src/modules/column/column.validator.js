@@ -143,6 +143,21 @@ const statusColumnSettingsSchema = z.object({
     }).strict()
 }).strict()
 
+const userColumnSettingsSchema = z.object({
+    version: z.literal(1),
+
+    user: z.object({
+        default_value: z.array(
+            z.number().int().positive()
+        )
+            .min(1, 'Selecione pelo menos um usuário.')
+            .refine(
+                userIds => new Set(userIds).size === userIds.length,
+                'Não é permitido repetir usuários no valor inicial.'
+            )
+    }).strict()
+}).strict()
+
 const columnSettingsSchema = z.union([
     textColumnSettingsSchema,
     longTextColumnSettingsSchema,
@@ -150,7 +165,8 @@ const columnSettingsSchema = z.union([
     numberColumnSettingsSchema,
     dateColumnSettingsSchema,
     deadlineColumnSettingsSchema,
-    statusColumnSettingsSchema
+    statusColumnSettingsSchema,
+    userColumnSettingsSchema
 ]).nullable().optional()
 
 const columnBodyFields = {

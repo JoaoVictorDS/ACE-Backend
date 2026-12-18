@@ -315,6 +315,31 @@ const COLUMN_TYPE_REGISTRY = {
         }
     },
 
+    USER: {
+        settingsKey: 'user',
+
+        getDefaultValue: (settings) => {
+            const userIds = settings?.user?.default_value
+
+            return Array.isArray(userIds) && userIds.length > 0
+                ? userIds.join(', ')
+                : null
+        },
+
+        validateSettings: ({ settings }) => {
+            const userIds = settings?.user?.default_value
+
+            if (!Array.isArray(userIds) || userIds.length === 0 || !userIds.every(id => Number.isInteger(id) && id > 0) || new Set(userIds).size !== userIds.length) {
+                return {
+                    path: ['user', 'default_value'],
+                    message: 'O valor inicial deve conter IDs de usuários válidos e sem duplicatas.'
+                }
+            }
+
+            return null
+        }
+    },
+
     DEADLINE: {
         settingsKey: 'deadline',
 
