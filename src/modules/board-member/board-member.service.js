@@ -91,18 +91,26 @@ const BoardMemberService = {
 
     async updatePreferences({ user, boardId, preferences }) {
         const userId = user.id
+
         await PermissionService.check(RESOURCE_TYPES.BOARD, boardId, user, PERMISSION_LEVELS.VIEW)
 
         const currentPreferences = await BoardMemberRepository.findPreferences(userId, boardId)
+        const storedPreferences = currentPreferences?.preferences ?? {}
 
-        return await BoardMemberRepository.updatePreferences(userId, boardId, {
-            ...currentPreferences.preferences,
+        const updatedPreferences = {
+            ...storedPreferences,
             ...preferences,
             column_widths: {
-                ...currentPreferences.preferences?.column_widths,
-                ...preferences?.column_widths
+                ...storedPreferences.column_widths,
+                ...preferences.column_widths
+            },
+            hidden_sections: {
+                ...storedPreferences.hidden_sections,
+                ...preferences.hidden_sections
             }
-        })
+        }
+
+        return await BoardMemberRepository.updatePreferences(userId, boardId, updatedPreferences)
     },
 
     async getByBoard({ user, boardId }) {

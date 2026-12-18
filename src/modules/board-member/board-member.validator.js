@@ -13,8 +13,6 @@ const hidden_sections = z.record(
     z.boolean()
 )
 
-const sidebar_collapsed = z.boolean()
-
 const upsertMemberSchema = {
     params: z.object({ board_id }),
 
@@ -32,8 +30,7 @@ const updatePreferencesSchema = {
         preferences: z.object({
             column_widths,
             item_width,
-            hidden_sections,
-            sidebar_collapsed
+            hidden_sections
         }).partial()
     })
 }
