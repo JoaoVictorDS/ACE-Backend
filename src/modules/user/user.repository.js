@@ -67,6 +67,7 @@ const UserRepository = {
             where: { id: userId },
             select: {
                 id: true,
+                role: true,
                 refresh_token: true,
                 is_active: true,
             },
@@ -185,7 +186,8 @@ const UserRepository = {
             where: { id: userId },
             data: {
                 is_active: false,
-                name: `Usuário Desativado (${userName})`
+                name: `Usuário Desativado (${userName})`,
+                refresh_token: null
             }
         })
     },
