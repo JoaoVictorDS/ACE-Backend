@@ -3,6 +3,36 @@ const bcrypt = require('bcryptjs')
 const UserRepository = require('../user/user.repository')
 const { AuthenticationError, AppError } = require('../../shared/errors')
 const ERROR_CATALOG = require('../../shared/errors/error-catalog')
+const { randomUUID } = require('node:crypto')
+
+const _generateTokens = (user, sessionId) => {
+    const token = jwt.sign(
+        {
+            id: user.id,
+            role: user.role,
+            sid: sessionId
+        },
+        process.env.JWT_SECRET,
+        {
+            expiresIn: '15m',
+            jwtid: randomUUID()
+        }
+    )
+
+    const refreshToken = jwt.sign(
+        {
+            id: user.id,
+            sid: sessionId
+        },
+        process.env.JWT_REFRESH_SECRET,
+        {
+            expiresIn: '7d',
+            jwtid: randomUUID()
+        }
+    )
+
+    return { token, refreshToken }
+}
 
 const AuthService = {
 
@@ -86,17 +116,9 @@ const AuthService = {
             )
         }
 
-        const token = jwt.sign(
-            { id: user.id, role: user.role },
-            secret,
-            { expiresIn: '15m' }
-        )
+        const sessionId = randomUUID()
 
-        const refreshToken = jwt.sign(
-            { id: user.id },
-            refreshSecret,
-            { expiresIn: '7d' }
-        )
+        const { token, refreshToken } = _generateTokens(user, sessionId)
 
         await UserRepository.updateRefreshToken(user.id, refreshToken)
 
@@ -125,7 +147,15 @@ const AuthService = {
         }
 
         try {
-            const decoded = jwt.verify(oldRefreshToken, process.env.JWT_REFRESH_SECRET)
+            const refreshSecret = process.env.JWT_REFRESH_SECRET
+
+            const decoded = jwt.verify(oldRefreshToken, refreshSecret)
+
+            const sessionId = decoded.sid
+
+            if (!sessionId) {
+                throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.SESSION_EXPIRED)
+            }
 
             const user = await UserRepository.findRefreshToken(decoded.id)
 
@@ -133,29 +163,34 @@ const AuthService = {
                 throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.FAILED)
             }
 
-            if (user.refresh_token !== oldRefreshToken) {
-                await this.revokeAllSessions(user.id)
+            const currentRefreshToken = user.refresh_token
+
+            if (!currentRefreshToken) {
                 throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.SESSION_EXPIRED)
             }
 
-            const newAccessToken = jwt.sign(
-                { id: user.id, role: user.role },
-                process.env.JWT_SECRET,
-                { expiresIn: '15m' }
-            )
+            const currentSession = jwt.verify(currentRefreshToken, refreshSecret)
 
-            const newRefreshToken = jwt.sign(
-                { id: user.id },
-                process.env.JWT_REFRESH_SECRET,
-                { expiresIn: '7d' }
-            )
-
-            await UserRepository.updateRefreshToken(user.id, newRefreshToken)
-
-            return {
-                token: newAccessToken,
-                refreshToken: newRefreshToken,
+            if (currentSession.sid !== sessionId) {
+                throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.SESSION_EXPIRED)
             }
+
+            if (currentRefreshToken !== oldRefreshToken) {
+                await UserRepository.replaceRefreshToken(user.id, currentRefreshToken, null)
+
+                throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.SESSION_EXPIRED)
+            }
+
+            const { token, refreshToken } = _generateTokens(user, sessionId)
+
+            const rotated = await UserRepository.replaceRefreshToken(user.id, oldRefreshToken, refreshToken)
+
+            if (!rotated) {
+                throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.SESSION_EXPIRED)
+            }
+
+            return { token, refreshToken }
+
         } catch (error) {
             if (error instanceof AuthenticationError) {
                 throw error

@@ -62,6 +62,21 @@ const UserRepository = {
         })
     },
 
+    async replaceRefreshToken(userId, currentRefreshToken, newRefreshToken) {
+        const result = await prisma.user.updateMany({
+            where: {
+                id: userId,
+                is_active: true,
+                refresh_token: currentRefreshToken
+            },
+            data: {
+                refresh_token: newRefreshToken
+            }
+        })
+
+        return result.count === 1
+    },
+
     async findRefreshToken(userId) {
         return prisma.user.findUnique({
             where: { id: userId },
