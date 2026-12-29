@@ -21,11 +21,16 @@ const AuthController = {
     }),
 
     logout: catchAsync(async (req, res) => {
-        await AuthService.revokeAllSessions(req.user.id)
+        const { refreshToken } = req.validated.cookies
 
-        res.clearCookie('refreshToken', { ...COOKIE_OPTIONS, maxAge: 0 })
-        return res.json({ message: 'Logout realizado com sucesso!' })
-    })
+        await AuthService.logout(refreshToken)
+
+        res.clearCookie('refreshToken', COOKIE_OPTIONS)
+
+        return res.json({
+            message: 'Logout realizado com sucesso!'
+        })
+    }),
 }
 
 module.exports = AuthController

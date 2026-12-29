@@ -11,12 +11,9 @@ const loginSchema = {
 
 const refreshTokenCookieSchema = {
     cookies: z.object({
-        refreshToken: z.string({
-            error: (issue) => issue.input === undefined && 'Refresh Token não encontrado.'
-        }).min(1)
+        refreshToken: z.string().optional().catch(undefined)
     })
 }
-
 
 module.exports = {
     loginSchema,

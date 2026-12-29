@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken')
 const bcrypt = require('bcryptjs')
 const UserRepository = require('../user/user.repository')
-const { AuthenticationError, AppError } = require('../../shared/errors')
+const { AuthenticationError, AppError, ConflictError } = require('../../shared/errors')
 const ERROR_CATALOG = require('../../shared/errors/error-catalog')
 const { randomUUID } = require('node:crypto')
 
@@ -32,6 +32,27 @@ const _generateTokens = (user, sessionId) => {
     )
 
     return { token, refreshToken }
+}
+
+const _getRefreshSession = (refreshToken) => {
+    if (!refreshToken) return null
+
+    try {
+        const session = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET)
+
+        if (!Number.isInteger(session?.id) || typeof session.sid !== 'string' || !session.sid) {
+            return null
+        }
+
+        return session
+
+    } catch (error) {
+        if (error instanceof jwt.JsonWebTokenError) {
+            return null
+        }
+
+        throw error
+    }
 }
 
 const AuthService = {
@@ -198,6 +219,38 @@ const AuthService = {
 
             throw new AuthenticationError(ERROR_CATALOG.AUTHENTICATION.SESSION_EXPIRED)
         }
+    },
+
+    /**
+     * Revoga a sessão correspondente ao refresh token
+     * @param {string} refreshToken
+     * @returns {Promise<void>}
+     */
+    async logout(refreshToken) {
+        const session = _getRefreshSession(refreshToken)
+
+        if (!session) return
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const user = await UserRepository.findRefreshToken(session.id)
+
+            if (!user || !user.is_active || !user.refresh_token) {
+                return
+            }
+
+            const currentRefreshToken = user.refresh_token
+            const currentSession = _getRefreshSession(currentRefreshToken)
+
+            if (!currentSession || currentSession.sid !== session.sid) {
+                return
+            }
+
+            const revoked = await UserRepository.replaceRefreshToken(user.id, currentRefreshToken, null)
+
+            if (revoked) return
+        }
+
+        throw new ConflictError(ERROR_CATALOG.CONFLICT.SESSION_UPDATE_IN_PROGRESS)
     },
 
     /**

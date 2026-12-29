@@ -111,6 +111,10 @@ const ERROR_CATALOG = {
             code: 'AUTHORIZATION_ERROR',
             message: 'Você não tem permissão para realizar esta ação',
         },
+        UNTRUSTED_ORIGIN: {
+            code: 'UNTRUSTED_ORIGIN',
+            message: 'Origem da requisição não autorizada',
+        },
         FORBIDDEN_ACTION: (action, resourceKey) => ({
             code: 'AUTHORIZATION_ERROR',
             message: forbiddenActionMessage(action, resourceKey),
@@ -373,6 +377,10 @@ const ERROR_CATALOG = {
                 code: 'CONFLICT',
                 message: `Não é possível excluir esta coluna NUMBER nem alterar seu tipo ou formato enquanto houver ${referencesLabel}. ${associationAction} antes de continuar.`
             }
+        },
+        SESSION_UPDATE_IN_PROGRESS: {
+            code: 'SESSION_UPDATE_IN_PROGRESS',
+            message: 'Não foi possível encerrar a sessão. Tente novamente',
         },
     },
 
