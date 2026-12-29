@@ -1,6 +1,6 @@
 const { Server } = require('socket.io')
 const AuthService = require('../modules/auth/auth.service')
-const { AppError } = require('../shared/errors')
+const { AppError, AuthenticationError } = require('../shared/errors')
 const logger = require('./logger')
 const ERROR_CATALOG = require('../shared/errors/error-catalog')
 const PermissionService = require('../shared/services/permission.service')
@@ -22,9 +22,24 @@ const initSocket = (httpServer) => {
             const user = await AuthService.validateToken(token)
 
             socket.user = user
+
             next()
         } catch (error) {
-            next(error)
+            const isAuthError = error instanceof AuthenticationError
+
+            const socketError = new Error(
+                isAuthError
+                    ? error.message
+                    : 'Não foi possível autenticar a conexão'
+            )
+
+            socketError.data = {
+                code: isAuthError
+                    ? error.code
+                    : 'INTERNAL_ERROR'
+            }
+
+            next(socketError)
         }
     })
 
