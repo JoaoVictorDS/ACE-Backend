@@ -79,7 +79,7 @@ const SectionService = {
         const sectionToDelete = await SectionRepository.findSectionDeletionContext(sectionId)
         if (!sectionToDelete) throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.SECTION)
 
-        const { itemsCount } = sectionToDelete._count
+        const { items: itemsCount } = sectionToDelete._count
         const hasContent = itemsCount > 0
         if (!force && hasContent) throw new ConflictError(ERROR_CATALOG.CONFLICT.RESOURCE_HAS_CONTENT('a seção', `${itemsCount} itens`))
 
