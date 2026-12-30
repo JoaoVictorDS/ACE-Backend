@@ -13,6 +13,7 @@ const ColumnRestrictionMapper = require('./column-restriction.mapper')
 const { isDeepStrictEqual } = require('node:util')
 const { Prisma } = require('@prisma/client')
 const { getColumnSettingsValidationIssue } = require('./column-type.registry')
+const ColumnPermissionService = require('../../shared/services/column-permission.service')
 
 const ColumnService = {
 
@@ -28,22 +29,18 @@ const ColumnService = {
         const isSystemAdmin = user.role === 'ADMIN'
         if (!isSystemAdmin && !membership) throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.NOT_MEMBER('BOARD'))
 
-        const userBoardRole = membership?.role
-        const isPrivilegedMember = isSystemAdmin || PermissionService.isPrivileged(userBoardRole)
+        const { canView, canEdit } = ColumnPermissionService.resolve({
+            user,
+            boardRole: membership?.role,
+            restrictions: column.restrictions
+        })
 
-        if (!isPrivilegedMember) {
-            const restriction = column.restrictions.find(
-                r => r.user_id === user.id || r.board_role === userBoardRole
-            )
+        if (!canView) {
+            throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.FORBIDDEN_ACTION('sequer visualizar', 'COLUMN'))
+        }
 
-            if (restriction) {
-                if (restriction.can_view === false) {
-                    throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.FORBIDDEN_ACTION('sequer visualizar', 'COLUMN'))
-                }
-                if (restriction.can_edit === false) {
-                    throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.FORBIDDEN_ACTION('editar', 'COLUMN'))
-                }
-            }
+        if (!canEdit) {
+            throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.FORBIDDEN_ACTION('editar', 'COLUMN'))
         }
 
         return await ColumnValueValidator.validate(column, value)
@@ -96,18 +93,13 @@ const ColumnService = {
 
         const columns = await ColumnRepository.findByBoard(boardId)
 
-        const isSystemAdmin = user.role === 'ADMIN'
-        const isPrivilegedMember = isSystemAdmin || PermissionService.isPrivileged(role)
-
-        return columns.filter(col => {
-            if (isPrivilegedMember) return true
-
-            const restriction = col.restrictions.find(
-                r => r.user_id === user.id || r.board_role === role
-            )
-
-            return !(restriction && restriction.can_view === false)
-        })
+        return columns.filter(column =>
+            ColumnPermissionService.resolve({
+                user,
+                boardRole: role,
+                restrictions: column.restrictions
+            }).canView
+        )
     },
 
     async update({ user, columnId, data }) {

@@ -259,6 +259,7 @@ model ColumnRestriction {
   board_role BoardRole? @map("board_role")
   can_view   Boolean    @default(true)
   can_edit   Boolean    @default(false)
+  order      Int        @default(0)
 
   column Column @relation(fields: [column_id], references: [id], onDelete: Cascade)
   user   User?  @relation(fields: [user_id], references: [id], onDelete: Cascade)
@@ -266,6 +267,7 @@ model ColumnRestriction {
   created_at DateTime @default(now()) @map("created_at")
   updated_at DateTime @updatedAt @map("updated_at")
 
+  @@index([column_id, order])
   @@map("column_restrictions")
 }
 

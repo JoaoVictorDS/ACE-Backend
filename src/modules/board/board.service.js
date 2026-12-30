@@ -8,6 +8,7 @@ const ERROR_CATALOG = require('../../shared/errors/error-catalog')
 const { EventPublisher } = require('../../shared/events')
 const { TransactionManager } = require('../../shared/database')
 const BoardCascadeService = require('./board-cascade.service')
+const ColumnPermissionService = require('../../shared/services/column-permission.service')
 
 const BoardService = {
 
@@ -72,16 +73,13 @@ const BoardService = {
 
         if (!isSystemAdmin && !membership) throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.NOT_MEMBER('BOARD'))
 
-        const userBoardRole = membership?.role
-        const isPrivilegedMember = isSystemAdmin || PermissionService.isPrivileged(userBoardRole)
-
-        const visibleColumns = boardData.columns.filter(col => {
-            if (isPrivilegedMember) return true
-
-            const restriction = col.restrictions.find(r => r.user_id === user.id || r.board_role === userBoardRole)
-
-            return !(restriction && restriction.can_view === false)
-        })
+        const visibleColumns = boardData.columns.filter(column =>
+            ColumnPermissionService.resolve({
+                user,
+                boardRole: membership?.role,
+                restrictions: column.restrictions
+            }).canView
+        )
 
         const visibleColumnIds = new Set(visibleColumns.map(c => c.id))
 

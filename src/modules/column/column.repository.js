@@ -15,7 +15,14 @@ const ColumnRepository = {
     async findById(columnId) {
         return prisma.column.findUnique({
             where: { id: columnId },
-            include: { restrictions: true }
+            include: {
+                restrictions: {
+                    orderBy: [
+                        { order: 'asc' },
+                        { id: 'asc' }
+                    ]
+                }
+            }
         })
     },
 
@@ -31,7 +38,14 @@ const ColumnRepository = {
         return prisma.column.findMany({
             where: { board_id: boardId },
             orderBy: [{ order: 'asc' }, { id: 'asc' }],
-            include: { restrictions: true }
+            include: {
+                restrictions: {
+                    orderBy: [
+                        { order: 'asc' },
+                        { id: 'asc' }
+                    ]
+                }
+            }
         })
     },
 
@@ -342,7 +356,11 @@ const ColumnRepository = {
         const client = tx || prisma
 
         return client.columnRestriction.findMany({
-            where: { column_id: columnId }
+            where: { column_id: columnId },
+            orderBy: [
+                { order: 'asc' },
+                { id: 'asc' }
+            ]
         })
     },
 

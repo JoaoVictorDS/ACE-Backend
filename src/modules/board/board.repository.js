@@ -29,7 +29,14 @@ const BoardRepository = {
                 columns: {
                     where: { deleted_at: null },
                     orderBy: [{ order: 'asc' }, { id: 'asc' }],
-                    include: { restrictions: true }
+                    include: {
+                        restrictions: {
+                            orderBy: [
+                                { order: 'asc' },
+                                { id: 'asc' }
+                            ]
+                        }
+                    }
                 },
                 sections: {
                     where: { deleted_at: null },

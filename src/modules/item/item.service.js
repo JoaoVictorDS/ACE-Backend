@@ -7,6 +7,7 @@ const ERROR_CATALOG = require('../../shared/errors/error-catalog')
 const { EventPublisher } = require('../../shared/events')
 const ItemCascadeService = require('./item-cascade.service')
 const ItemValueInitializationService = require('../item-value/item-value-initialization.service')
+const ColumnService = require('../column/column.service')
 
 const ItemService = {
 
@@ -48,9 +49,12 @@ const ItemService = {
             }
         })
 
+        const visibleColumns = await ColumnService.getByBoard({ user, boardId })
+        const visibleColumnIds = new Set(visibleColumns.map(column => column.id))
+
         return {
             ...newItem,
-            item_values: itemValues
+            item_values: itemValues.filter(value => visibleColumnIds.has(value.column_id))
         }
     },
 
