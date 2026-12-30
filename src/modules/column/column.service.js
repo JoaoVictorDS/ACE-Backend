@@ -21,7 +21,9 @@ const ColumnService = {
             BoardMemberRepository.findMembership(user.id, boardId),
             ColumnRepository.findById(columnId)
         ])
-        if (!column) throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.COLUMN)
+        if (!column || column.board_id !== boardId) {
+            throw new NotFoundError(ERROR_CATALOG.NOT_FOUND.COLUMN)
+        }
 
         const isSystemAdmin = user.role === 'ADMIN'
         if (!isSystemAdmin && !membership) throw new AuthorizationError(ERROR_CATALOG.AUTHORIZATION.NOT_MEMBER('BOARD'))
